@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+*.egg-info/
+
+# 가상환경
+.venv/
+
+# 비밀 설정
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+wallet/
+**/Wallet_*/
+
+# 테스트·도구 캐시
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 로그
+*.log
+logs/
+
+# Eclipse
+.project
+.classpath
+.settings/
+.pydevproject
+bin/
