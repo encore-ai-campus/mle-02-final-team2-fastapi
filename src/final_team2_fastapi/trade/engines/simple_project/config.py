@@ -7,8 +7,6 @@ from pathlib import Path                                     # 저장소 기준 
 PROJECT_ROOT = Path(__file__).resolve().parents[5]           # pyproject.toml 이 있는 저장소 루트
 
 # 모델 (청크를 임베딩한 모델·차원과 같아야 벡터 검색이 맞음)
-EMBEDDING_MODEL = "text-embedding-3-small"                   # 검색 벡터가 적재된 문서 벡터와 같은 공간을 쓰도록 모델 지정
-EMBEDDING_DIMENSION = 1536                                   # 검색 결과 벡터의 차원을 Oracle 조건과 맞춤
 ANSWER_MODEL = "gpt-6-luna"                                  # 질문 분석·HS 후보 선택·답변 모델
 
 # Oracle: 접속 값은 저장소 공통 ORACLE_* 환경변수 (common/oracle_db_session.py)

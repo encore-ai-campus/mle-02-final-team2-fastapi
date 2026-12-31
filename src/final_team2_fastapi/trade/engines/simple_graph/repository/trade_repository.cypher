@@ -60,7 +60,7 @@ ORDER BY d.doc_id, c.sem_chunk_no
 
 // name: select_chunks_by_vector
 // 벡터 검색: 질문 임베딩과 가까운 청크 ID와 점수. Neo4j 코사인 점수는 (1 + 코사인 유사도) / 2 이다
-CALL db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector) YIELD node, score
+CALL db.index.vector.queryNodes($vector_index, $candidate_count, $vector) YIELD node, score
 MATCH (node)-[:TCA_OF_DOC]->(d:TCA_DOC {doc_kind: $document_kind})
 MATCH (node)-[:TCA_CHUNK_STARTS_AT]->(f:TCA_LOC)
 WHERE f.source_artifact_id IN $artifact_ids

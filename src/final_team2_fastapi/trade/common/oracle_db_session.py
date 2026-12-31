@@ -38,6 +38,7 @@ from threading import RLock, local
 from time import perf_counter
 from typing import Any, Self
 
+from . import embedding
 from .query_log_config import SQL_LOGGER_NAME, load_project_environment
 from .query_logger import DEFAULT_SENSITIVE_KEYS, QueryLogger, is_numeric_sequence, parse_json_vector
 from .query_session import QuerySession
@@ -677,7 +678,7 @@ class OracleDbSession(QuerySession):
                     )
                 statement_id = f"{namespace}.{statement}"
                 end = headers[index + 1].start() if index + 1 < len(headers) else len(text)
-                sql = normalize_statement(text[header.end():end])
+                sql = normalize_statement(text[header.end():end]).replace("__VECTOR_COLUMN__", embedding.spec().column)
                 if not sql:
                     raise ValueError(f"Empty Oracle SQL statement '{statement_id}' in '{path}'")
                 if statement_id in self.mappers:

@@ -9,6 +9,7 @@
 처리 중에 데이터 사용 정책이 바뀌면 이전 정책으로 만든 결과를 모두 버립니다.
 """
 
+import os
 import atexit                                                                                                           # 프로세스 종료 때 공유 자원을 닫도록 등록
 import logging                                                                                                          # 실패한 단계와 예외 종류, 전체 처리 시간을 남기는 로거
 import threading                                                                                                        # 공유 자원의 최초 생성·정리가 겹치지 않게 잠금
@@ -92,7 +93,7 @@ RESOURCE_LOCK = threading.Lock()                                                
 def create_resources() -> tuple[TradeRepository, OpenAI]:
     repository = TradeRepository()                                                                                      # DB 연결 풀은 첫 조회 때 만든다
     try:
-        client = OpenAI(max_retries=0, timeout=30.0)                                                                    # SDK 자동 재시도 없이 호출당 제한 시간 30초
+        client = OpenAI(api_key=os.getenv("OPENAI_API_KEY") or "unused", max_retries=0, timeout=30.0)                                                                    # SDK 자동 재시도 없이 호출당 제한 시간 30초
     except Exception:
         try:
             repository.close()
