@@ -129,7 +129,8 @@ def check_tariff_documents(documents: list[EvidenceDocument], analysis: dict, ca
                 problems.append(f"세번 또는 세율 구분이 조회 조건과 다릅니다: {doc['id']}")                                               # 선택한 HS6와 국가 세번 접두부 또는 세율 분류 확인
             start = rate["valid_start"]                                                                                 # 세율 유효 시작일(YYYYMMDD). 문자열 순서로 기준일과 비교
             end = rate["valid_end"]                                                                                     # 세율 유효 종료일(YYYYMMDD). 없으면 끝나지 않은 세율
-            if (start and start > as_of) or (end and end < as_of):
+            checked: str = f"{doc['fallback_year']}1231" if doc.get("fallback_year") else as_of
+            if (start and start > checked) or (end and end < checked):
                 problems.append(f"기준일에 유효하지 않은 세율이 있습니다: {doc['id']}")                                                  # 요청 기준일이 세율의 유효기간 밖인지 기록
     return list(dict.fromkeys(problems))                                                                                # 같은 문서의 중복 사유를 순서를 유지해 제거
 

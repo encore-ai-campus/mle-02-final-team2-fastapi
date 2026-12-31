@@ -28,6 +28,8 @@ from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
 from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)                           # 검색 집합 크기, 임베딩·관세 설정 및 RRF 상수
 from ..performance import add_embedding                                                                                    # 임베딩 호출 시간·토큰 누적
+from .data_usage_service import read_with_fallback
+from .data_usage_service import read_with_fallback
 from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
                                  foreign_rate_notice, tariff_restriction)                                                  # 용도별 사용 정책과 대상 데이터 종류 상수
 from .question_analysis_service import QuestionAnalysis, ask_structured                                                    # 검색 질의와 후보 생성에 필요한 질문 분석 스키마와 모델 호출
@@ -613,7 +615,9 @@ class TradeSearchService:
         if self._last_rates is not None and self._last_rates[0] == query:                                                  # 직전 조회와 조건이 모두 같을 때만
             return self._last_rates[1]                                                                                     # 같은 요청에서 이미 읽은 세율 행
 
-        rates = self.repository.rates_for(self.policy, territories, hs6_codes, as_of, self.artifacts_for(territories))                                      # 조건이 다르거나 처음이면 기존처럼 DB 조회
+        artifacts = self.artifacts_for(territories)
+        rates = read_with_fallback(self.policy, artifacts, as_of,
+                                   lambda codes, day: self.repository.rates_for(self.policy, codes, hs6_codes, day, artifacts))
         self._last_rates = (query, rates)                                                                                  # 다음 조회가 같은 조건이면 재사용
         return rates                                                                                                       # 조회 결과
 

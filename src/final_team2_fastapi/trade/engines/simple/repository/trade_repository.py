@@ -24,6 +24,7 @@ from ..model.tariff_model import RateSqlRow, TariffRateRow                      
 from ..performance import add_sql                                                                                                         # 요청별 Oracle 호출 횟수·시간 누적
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES,                                       # Repository 조회 제한·보안 설정을 모듈 상수로 사용
                      sql_log_path)                                                                                                        # 읽기 정책과 화면에 표시할 원문·세율 행 한도
+from ..service.data_usage_service import mark_fallback
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH, STANDARD_ITEM,                           # 원천 자료별 검색·조회 허용 ID를 판정하는 정책 상수와 객체
                                  DataUsagePolicy)                                                                                         # 데이터 사용 정책 판정
 
@@ -640,6 +641,7 @@ class TradeRepository:
             "rates": rate_lines,
             "hidden_rates": [],
         }
+        mark_fallback(document, first)
 
         rest: list[TariffRateRow] = ([rate for code, items in by_code.items() if code not in listed for rate in sorted(items, key=rate_priority)]
                                      if territory == "KOR" else [])  # 한국은 화면에서 어느 10자리를 골라도 세율을 찾게 제한 밖 행도 담음

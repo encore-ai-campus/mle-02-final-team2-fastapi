@@ -29,6 +29,8 @@ from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
 from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)                          # OpenAI 모델과 검색 폭·근거 상한·RRF 상수
 from ..performance import add_embedding                                                                                   # 임베딩 호출 시간·토큰 누적
+from .data_usage_service import read_with_fallback
+from .data_usage_service import read_with_fallback
 from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
                                  foreign_rate_notice, tariff_restriction)                                                 # 조회 경로별 정책·자료 종류·제한 사유 구성
 from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, ask_structured, reference_in_question   # 질문 분석 결과와 구조화 모델 호출, 기준일 관련 도구
@@ -510,7 +512,8 @@ class TradeSearchService:
         if self._last_rates is not None and self._last_rates[0] == query:                                                 # 직전 조회와 조건이 모두 같을 때만
             return self._last_rates[1]                                                                                    # 같은 요청에서 이미 읽은 세율 행
 
-        rates = self.repository.rates_for(self.policy, territories, hs6_codes, as_of)                                     # 조건이 다르거나 처음이면 기존처럼 Oracle 조회
+        rates = read_with_fallback(self.policy, self.repository.tariff_artifacts(territories), as_of,
+                                   lambda codes, day: self.repository.rates_for(self.policy, codes, hs6_codes, day))
         self._last_rates = (query, rates)                                                                                 # 다음 조회가 같은 조건이면 재사용
         return rates                                                                                                      # 조회 결과
 

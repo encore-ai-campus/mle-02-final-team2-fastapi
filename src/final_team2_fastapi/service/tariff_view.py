@@ -5,6 +5,8 @@
 
 import re
 
+from final_team2_fastapi.trade.engines.simple_project_graph.service.data_usage_service import fallback_notice
+
 
 def _date(value: object) -> str | None:
     digits = re.sub(r"\D", "", str(value or ""))[:8]
@@ -20,6 +22,7 @@ def evidence_view(doc: dict) -> dict:
     if doc.get("kind") != "tariff":
         return view
     return view | {
+        "fallbackYear": doc.get("fallback_year"),
         "territory": str(doc.get("id", "")).split(":")[1],
         "sourceAsOf": _date(doc.get("source_as_of")),
         "rates": [{"nationalCode": rate.get("national_code"), "nationalName": rate.get("national_name"),
@@ -62,3 +65,9 @@ def with_rates(answer: str | None, items: list[dict], documents: list[dict]) -> 
         if item.get("status") == "DONE" and len(code) == 10 and doc:
             sections.append(_section(code, doc))
     return "\n\n".join([answer, *dict.fromkeys(sections)]) if answer and sections else answer
+
+
+def fallback_notices(documents: list[dict]) -> list[str]:
+    """이전 연도 세율을 보여 줄 때의 안내. 해당 없으면 빈 목록."""
+    return list(dict.fromkeys(fallback_notice(doc["requested_year"], doc["fallback_year"])
+                              for doc in documents if doc.get("fallback_year")))

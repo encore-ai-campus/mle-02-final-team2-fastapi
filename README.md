@@ -58,6 +58,8 @@ uv run pytest -q
 
 되묻는 상태(`needsMoreFacts`)면 `items[].options` 의 번호를 `selectedCodes` 로 골라 이어 답한다. 관세율은 `evidence` 중 `kind=tariff` 의 `rates` 에 있고, 10자리를 고르면 답변 본문에도 붙는다.
 
+기준일 연도의 한국 세율 자료가 아직 없으면 가장 최근 연도 자료를 쓰고, `notices` 와 답변에 안내를 붙인다(`evidence` 의 `fallbackYear`). 과거 연도는 대신하지 않는다.
+
 ## OpenAI 사용량
 
 | 대상 | 상한 | 넘으면 |

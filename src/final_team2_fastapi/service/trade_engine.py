@@ -101,6 +101,10 @@ def to_view(result: dict) -> TradeResultView:
     if result.get("status") == "ANSWERED":
         answer = tariff_view.with_rates(answer, case.get("items") or [], documents)
     evidence = [tariff_view.evidence_view(doc) for doc in documents]
+    stale = tariff_view.fallback_notices(documents)
+    asking_now = any(item.status == "ASKING" for item in items) or bool(questions)
+    if stale and answer and result.get("status") == "ANSWERED" and not asking_now:
+        answer = "\n\n".join([answer, *(f"※ {text}" for text in stale)])
     return TradeResultView(
         answer_status=result.get("status") or "SEARCH_ONLY",
         answer=answer,
@@ -115,5 +119,5 @@ def to_view(result: dict) -> TradeResultView:
         # HS 번호를 키로 둔 dict 는 배열로 바꾼다.
         national_codes=[{"hs6": hs6, "codes": _camel(codes)} for hs6, codes in (result.get("national_codes") or {}).items()],
         gaps=result.get("gaps") or [],
-        notices=result.get("notices") or [],
+        notices=[*stale, *(result.get("notices") or [])],
     )
