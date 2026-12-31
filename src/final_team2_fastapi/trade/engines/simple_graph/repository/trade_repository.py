@@ -26,6 +26,7 @@ from ..model.search_model import ChunkRow, HsHeadingRow                         
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                # 관세율 행 자료형
 from ..performance import add_cypher                                                                                                      # 요청별 Cypher 호출 횟수·시간 누적
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, NEO4J_TIMEOUT, cypher_log_path)                       # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
+from ..service.data_usage_service import mark_fallback
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, GRAPH_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH, STANDARD_ITEM,
                                           DataUsagePolicy)                                                                                # 데이터 종류·이용 경로 이름과 정책 판정
 
@@ -594,6 +595,7 @@ class TradeRepository:
             "rates": rate_lines,
             "hidden_rates": [],
         }
+        mark_fallback(document, first)
 
         rest: list[TariffRateRow] = ([rate for code, items in by_code.items() if code not in listed for rate in sorted(items, key=rate_priority)]
                                      if territory == "KOR" else [])  # 한국은 화면에서 어느 10자리를 골라도 세율을 찾게 제한 밖 행도 담음

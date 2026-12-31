@@ -139,6 +139,8 @@ class DataUsagePolicy:
                        if self.entries[(artifact, TARIFF_RATE)]["data_usage_cd"] == "CONDITIONAL"}              # 기준일 조건을 적용해야 하는 관세 원천과 공개 연도를 선택
         chosen = [artifact for artifact in usable if artifact not in conditional]                               # 조건이 없는 일반 사용 자료는 우선 결과에 포함
         years = sorted({year for year in conditional.values() if year >= as_of[:4]})                            # 요청 연도보다 오래된 조건부 판본을 제외하고 적용 연도를 정렬
+        if not years and (latest := self.fallback_year(artifact_ids, as_of)):   # 새 연도 자료 반영 전
+            years = [latest]
 
         if years:                                                                                               # 기준 연도 이상에서 가장 이른 조건부 판본이 있을 때
             chosen += [artifact for artifact, year in conditional.items() if year == years[0]]                  # 가장 이른 유효 적용 연도의 파일만 추가해 판본 혼합 방지
@@ -151,6 +153,15 @@ class DataUsagePolicy:
     # ==============================================================
     # 정책 행의 적용 연도로 확인된 공개본 기준일을 찾아 보조 표시
     # ==============================================================
+    def fallback_year(self, artifact_ids: list[str], as_of: str) -> str | None:
+        """기준일 연도의 자료가 없어 대신 쓸 이전 연도. 대신할 필요가 없거나 쓸 자료가 없으면 None."""
+        usable = [self.entries[(artifact, TARIFF_RATE)] for artifact in artifact_ids
+                  if self.block_reason(artifact, TARIFF_RATE, SQL_PATH) is None]
+        years = [row["release_key"] for row in usable if row["data_usage_cd"] == "CONDITIONAL"]
+        if not years or len(years) < len(usable) or max(years) >= as_of[:4]:
+            return None
+        return max(years)
+
     def korean_tariff_as_of(self, artifact: str) -> str | None:
         row = self.entries.get((artifact, TARIFF_RATE))                                                         # 해당 파일의 관세율 정책에서 적용 연도를 찾음
         return KR_TARIFF_PUBLISHED_AS_OF.get(row["release_key"]) if row else None                               # 확인된 연도 매핑만 반환하고 다른 판본 날짜를 임의 생성하지 않음
@@ -202,3 +213,32 @@ def tariff_restriction(name: str, territory: str, reason: str, as_of: str, years
         message = (f"{name}의 관세율은 지원하지 않는 자료입니다: {REASON_TEXT[reason]}입니다. "
                    "조회 결과가 없는 것이 아니라 서비스에서 사용하지 않습니다.")                                                         # 정책 차단과 단순 검색 결과 없음이 다름을 구분
     return {"territory": territory, "reason": reason, "message": message}                                       # 화면이 영역·사유 코드·안내문을 같은 구조로 처리하게 반환
+
+
+def fallback_notice(requested_year: str, data_year: str) -> str:
+    return (f"{requested_year}년 세율 자료 반영 전, {data_year}년 기준입니다. "
+            "새해에 바뀐 세율은 반영되지 않았으니 신고 전에 확인하세요.")
+
+
+def mark_fallback(document: dict, rate: dict) -> None:
+    """이전 연도 자료로 만든 관세율 근거에 연도와 안내를 남긴다."""
+    if year := rate.get("fallback_year"):
+        document["fallback_year"] = year
+        document["requested_year"] = rate["requested_year"]
+        document["text"] += "\n" + fallback_notice(rate["requested_year"], year)
+
+
+def read_with_fallback(policy: "DataUsagePolicy", artifacts: dict[str, list[str]], as_of: str, read) -> dict:
+    """read(영역 목록, 날짜)로 세율을 읽는다. 새 연도 자료가 없는 영역은 이전 연도 말일 기준으로 읽고 표시한다."""
+    groups: dict[str | None, list[str]] = {}
+    for territory, ids in artifacts.items():
+        groups.setdefault(policy.fallback_year(ids, as_of), []).append(territory)
+    found: dict = {}
+    for year, territories in groups.items():
+        rates = read(territories, f"{year}1231" if year else as_of)
+        if year:
+            for rows in rates.values():
+                for row in rows:
+                    row["fallback_year"], row["requested_year"] = year, as_of[:4]
+        found |= rates
+    return found
