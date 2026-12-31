@@ -31,13 +31,32 @@ uv run pytest -q
 - 엔진의 `__init__.py` 가 `_shared` 를 탐색 경로에 더하므로, 공용 파일도 그 엔진의 모듈로 import 된다. 공용 파일을 고치면 그 묶음을 쓰는 모든 엔진이 바뀐다.
 - 엔진은 서로 import 하지 않는다. 메모리를 아끼려면 한 프로세스에 엔진 하나만 올린다 (색인까지 올리면 엔진마다 약 800MB).
 - 접속에 필요한 환경변수는 `.env.example` 을 본다. Neo4j·Oracle 의 적재된 데이터가 있어야 동작한다.
-- 질문 한 건마다 임베딩 API 를 호출한다. 실행 로그(`logs/`)에는 질문 원문이 남는다.
+- 질문 한 건마다 임베딩 서버를 호출한다. 실행 로그(`logs/`)에는 질문 원문이 남는다.
 
 ### 메모리가 작은 서버
 
 `TRADE_KIWI_PROFILE=lite` 는 Kiwi 의 추가 사전·오타 사전을 끄고 작업 스레드를 1개만 쓴다. 골든셋 키워드 검색 상위 10건은 기본 설정과 같았고, 색인 생성은 느려진다. 메모리가 넉넉한 장비에서는 `full`(기본)을 쓴다.
 
 서버 서비스 설정 예시는 [deploy/team2-ai.service](deploy/team2-ai.service) 다.
+
+## 검색 임베딩
+
+`TRADE_EMBEDDING_MODEL` 하나로 질문 임베딩과 검색 대상이 함께 바뀐다.
+
+| 값 | 질문 임베딩 | Oracle 컬럼 | Neo4j 인덱스 |
+|---|---|---|---|
+| `gemma` (기본) | EmbeddingGemma-300M (자체 서버, 768차원) | `EMBD_GEMMA` | `TCA_CHUNK_EMBD_GEMMA` |
+| `openai` | text-embedding-3-small (유료, 1536차원) | `EMBEDDING` | `TCA_CHUNK_EMBEDDING` |
+
+임베딩 서버는 llama.cpp 로 띄운다. 모델은 [ggml-org/embeddinggemma-300M-GGUF](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF) 의 Q8_0 이다 (Gemma 이용 약관).
+
+```bash
+llama-server -m embeddinggemma-300M-Q8_0.gguf --embeddings -c 2048 -b 2048 -ub 2048 -ngl 0 --device none --host 127.0.0.1 --port 8091
+```
+
+- 서버가 없거나 호출이 실패하면 키워드·그래프 검색만으로 답하고 안내 문구를 붙인다.
+- 문서를 다시 적재했거나 그래프를 다시 만들었으면 `tools/load_gemma_embeddings.py` 의 `load`, `neo4j` 를 다시 실행한다. 컬럼 DDL 은 `database/oracle/` 에 있다.
+- 적재에 쓴 것과 같은 모델 파일로 질문을 임베딩해야 한다.
 
 ## 질문 API
 
@@ -53,7 +72,7 @@ uv run pytest -q
 - 작업은 메모리에 두고 한 번에 하나씩 처리한다. 재시작하면 사라지고, 끝난 작업은 1시간 보관한다.
 - `needsMoreFacts` 가 참이면 최종 답이 아니라 되묻는 상태다. `previousJobId` 와 함께 사실을 `question` 으로 보내거나, `items[].options` 에서 고른 번호를 `selectedCodes`(물품 ID → 번호)로 보낸다.
 - 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `INVALID_SELECTION`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`, `SOURCES_UNAVAILABLE`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `OPENAI_LIMIT`, `MEMBER_REQUIRED`, `ENGINE_ERROR`.
-- 설정은 `.env.example` 참고. 임베딩은 어느 LLM 을 골라도 OpenAI 를 쓴다(유료).
+- 설정은 `.env.example` 참고. 임베딩 모델은 LLM 과 따로 `TRADE_EMBEDDING_MODEL` 로 고른다.
 - `/internal` 은 `X-Internal-Token` 이 맞아야 한다. 없거나 틀리면 `401` 이다. 다른 서버에서 부를 때는 토큰이 평문으로 오가지 않게 HTTPS 나 사설망을 쓴다.
 
 되묻는 상태(`needsMoreFacts`)면 `items[].options` 의 번호를 `selectedCodes` 로 골라 이어 답한다. 관세율은 `evidence` 중 `kind=tariff` 의 `rates` 에 있고, 10자리를 고르면 답변 본문에도 붙는다.
@@ -66,7 +85,7 @@ uv run pytest -q
 |---|---|---|
 | 자체 GPU 서버 | 없음 | - |
 | OpenAI 채팅 (옵션, 기본 끔) | 하루 전체와 회원별 (질문 수) | "오늘 사용량을 다 썼습니다" 안내. GPU 로 바꾸지 않음 |
-| OpenAI 임베딩 | 하루 전체 (호출 수, 기본 1000) | 키워드·그래프 검색만으로 답하고 안내 문구 표시 |
+| OpenAI 임베딩 (`TRADE_EMBEDDING_MODEL=openai`) | 하루 전체 (호출 수, 기본 1000) | 키워드·그래프 검색만으로 답하고 안내 문구 표시 |
 
 - 채팅은 전체·회원별 상한이 둘 다 없으면 켤 수 없다(서버가 뜨지 않는다). 백엔드가 `X-Member-Id` 를 붙인 승인 회원 요청만 쓴다.
 - 날짜(한국 시간)별 집계는 `logs/openai_usage.json` 에 남아 재시작해도 유지된다. 서버 프로세스 하나를 전제로 한다.

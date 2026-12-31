@@ -15,6 +15,7 @@ from final_team2_fastapi.schemas.envelope import ErrorDetail
 from final_team2_fastapi.schemas.trade import TradeJobRequest, TradeJobView
 from final_team2_fastapi.service import llm_select, trade_engine
 from final_team2_fastapi.service.api_error import ApiError
+from final_team2_fastapi.trade.common import embedding
 from final_team2_fastapi.trade.common import openai_usage
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,8 @@ def _run(job: Job, request: TradeJobRequest, previous: dict | None, request_id: 
                                       request.selected_codes)
         if "embed_skipped" in notes:
             job.result["notices"] = [openai_usage.EMBED_SKIPPED_NOTICE, *(job.result.get("notices") or [])]
+        if embedding.FAILED_NOTE in notes:
+            job.result["notices"] = [embedding.FAILED_NOTICE, *(job.result.get("notices") or [])]
         job.status = "DONE"
     except ApiError as error:
         job.failure = ErrorDetail(code=error.code, message=error.message)

@@ -60,7 +60,7 @@ ORDER BY d.doc_id, c.sem_chunk_no
 
 // name: select_chunks_by_vector
 // 벡터 검색: 질문 임베딩과 가까운 청크 ID와 점수. Neo4j 코사인 점수는 (1 + 코사인 유사도) / 2 이다
-CALL db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector) YIELD node, score
+CALL db.index.vector.queryNodes($vector_index, $candidate_count, $vector) YIELD node, score
 MATCH (node)-[:TCA_OF_DOC]->(d:TCA_DOC {doc_kind: $document_kind})
 MATCH (node)-[:TCA_CHUNK_STARTS_AT]->(f:TCA_LOC)
 WHERE f.source_artifact_id IN $artifact_ids
@@ -75,7 +75,7 @@ LIMIT $limit_count
 // 허용 원천은 벡터 후보에서 거른다. 키워드 순위는 Python 이 이미 허용 코퍼스에서 만든 목록이다.
 CALL () {
     // VECTOR_SEARCH: 인덱스 후보를 받아 허용 원천만 남기고 종류별 점수 순위를 매긴다
-    CALL db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector) YIELD node, score
+    CALL db.index.vector.queryNodes($vector_index, $candidate_count, $vector) YIELD node, score
     MATCH (node)-[:TCA_OF_DOC]->(d:TCA_DOC)
     MATCH (node)-[:TCA_CHUNK_STARTS_AT]->(f:TCA_LOC)
     WHERE (d.doc_kind = 'CLASSIFICATION_DECISION' AND f.source_artifact_id IN $case_artifact_ids)
@@ -275,7 +275,7 @@ ORDER BY row_type DESC, row.source_artifact_id, row.data_kind_cd, row.usage_no  
 // 묶음 B: 통합 검색 + 근거 결정 고르기(질문 연번 먼저, 상위 사례 청크의 결정) + 결정 원문·번호 항목. 검색어 1개·비교 대상 없음일 때만 쓴다
 CALL () {
     // VECTOR_SEARCH: [현재 select_fused_chunks 와 같음] 인덱스 후보 중 허용 원천만, 종류별 점수 순위
-    CALL db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector) YIELD node, score
+    CALL db.index.vector.queryNodes($vector_index, $candidate_count, $vector) YIELD node, score
     MATCH (node)-[:TCA_OF_DOC]->(d:TCA_DOC)
     MATCH (node)-[:TCA_CHUNK_STARTS_AT]->(f:TCA_LOC)
     WHERE (d.doc_kind = 'CLASSIFICATION_DECISION' AND f.source_artifact_id IN $case_artifact_ids)

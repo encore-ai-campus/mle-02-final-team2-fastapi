@@ -92,6 +92,7 @@ def test_usage_is_kept_in_file_and_shown_with_token_only(monkeypatch, usage_file
 
 
 def test_broken_usage_file_blocks_openai(monkeypatch, usage_file):
+    monkeypatch.setenv("TRADE_EMBEDDING_MODEL", "openai")
     enable(monkeypatch)
     usage_file.write_text("{broken", encoding="utf-8")
     assert code_of("M1") == "LLM_UNAVAILABLE"
@@ -100,6 +101,7 @@ def test_broken_usage_file_blocks_openai(monkeypatch, usage_file):
 
 @pytest.mark.parametrize("service", [SimpleSearch, TradeSearchService])
 def test_embedding_limit_keeps_keyword_search(monkeypatch, service):
+    monkeypatch.setenv("TRADE_EMBEDDING_MODEL", "openai")
     monkeypatch.setenv("TRADE_OPENAI_EMBED_DAILY_LIMIT", "0")
     search = object.__new__(service)
     search.client = SimpleNamespace(embeddings=SimpleNamespace(create=lambda **_: pytest.fail("임베딩을 부르면 안 된다")))
@@ -117,6 +119,7 @@ def test_embedding_limit_keeps_keyword_search(monkeypatch, service):
 
 
 def test_skipped_embedding_adds_notice(monkeypatch):
+    monkeypatch.setenv("TRADE_EMBEDDING_MODEL", "openai")
     monkeypatch.setenv("TRADE_OPENAI_EMBED_DAILY_LIMIT", "0")
     monkeypatch.setattr(llm_select, "choose", lambda *_: ("local", False))
 

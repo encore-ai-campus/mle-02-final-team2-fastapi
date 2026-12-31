@@ -10,6 +10,7 @@
 추적: REQUEST_ID 하나로 logs/trade_compliance_assistant/simple_project_graph/<날짜>/ 의 replay.cypher, performance.log 와 simple_project_graph/trace.jsonl 을 잇습니다.
 """
 
+import os
 import atexit                                                                                                             # 프로세스 종료 때 공유 자원을 닫도록 등록
 import logging                                                                                                            # 실패한 단계와 예외 종류, 전체 처리 시간을 남기는 로거
 import threading                                                                                                          # 공유 자원의 최초 생성·정리가 겹치지 않게 잠금
@@ -118,7 +119,7 @@ def create_resources() -> tuple[TradeRepository, OpenAI]:
     repository = TradeRepository()                                                                                        # Neo4j 객체 생성(Driver 는 첫 조회 때)
 
     try:
-        client = OpenAI(max_retries=0, timeout=30.0)                                                                      # SDK 자동 재시도 없이 호출당 제한 시간 30초
+        client = OpenAI(api_key=os.getenv("OPENAI_API_KEY") or "unused", max_retries=0, timeout=30.0)                                                                      # SDK 자동 재시도 없이 호출당 제한 시간 30초
     except Exception:
         try:
             TradeGraphController().close_resources(repository, None)                                                      # 만들던 Repository 를 닫고 원래 예외를 전달

@@ -6,6 +6,7 @@
 추적: REQUEST_ID 하나로 logs/trade_compliance_assistant/simple_graph/<날짜>/ 의 replay.cypher, performance.log 와 simple_graph/trace.jsonl 을 잇습니다.
 """
 
+import os
 import json                                                                                                                                  # Graph Agent 추적 결과를 JSON 한 줄로 기록
 import logging                                                                                                                               # 자원 준비 오류와 요청 경과 시간 기록
 import threading                                                                                                                             # 초기화 중복 방지용 잠금과 백그라운드 준비 스레드
@@ -46,7 +47,7 @@ RESULT_LISTS = {"documents": list, "chunk_hits": list, "hs_candidates": list, "c
 def create_resources() -> tuple[TradeRepository, OpenAI]:
     """프로세스에서 한 번 만들어 모든 요청이 함께 쓰는 Neo4j Driver(연결 풀)와 OpenAI client. 실행 중 Oracle 에는 접속하지 않는다."""
     load_project_environment()                                                                                                               # Oracle과 OpenAI 접속 객체를 만들기 전에 프로젝트 환경을 준비
-    return TradeRepository(), OpenAI(max_retries=0, timeout=60.0)                                                                            # DB 연결은 Repository 첫 조회 때 열고 API 재시도는 끔
+    return TradeRepository(), OpenAI(api_key=os.getenv("OPENAI_API_KEY") or "unused", max_retries=0, timeout=60.0)                                                                            # DB 연결은 Repository 첫 조회 때 열고 API 재시도는 끔
 
 
 # ==============================================================

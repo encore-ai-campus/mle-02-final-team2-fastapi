@@ -4,6 +4,7 @@
       └ TradeController.run          공유 자원 → 워크플로(Supervisor 와 Agent) → 정책 재확인
 """
 
+import os
 import logging                                                                                                          # 실행 상태와 보류 사유를 터미널에 기록
 import threading                                                                                                        # 최초 자원 준비가 동시에 중복되는 것을 방지
 from functools import lru_cache                                                                                         # 프로세스 범위 자원을 한 번만 생성
@@ -45,7 +46,7 @@ RESULT_LISTS = {"documents": list, "chunk_hits": list, "hs_candidates": list, "c
 def create_resources() -> tuple[TradeRepository, OpenAI]:
     """프로세스에서 한 번 만들어 모든 요청이 함께 쓰는 Oracle 세션(커넥션 풀)과 OpenAI client."""
     load_project_environment()                                                                                          # 프로젝트 .env 값을 현재 프로세스에 반영
-    return TradeRepository(), OpenAI(max_retries=0, timeout=60.0)                                                       # DB 연결은 Repository 첫 조회 때 열고 API 재시도는 끔
+    return TradeRepository(), OpenAI(api_key=os.getenv("OPENAI_API_KEY") or "unused", max_retries=0, timeout=60.0)                                                       # DB 연결은 Repository 첫 조회 때 열고 API 재시도는 끔
 
 
 # ==============================================================

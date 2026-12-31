@@ -18,6 +18,7 @@ from time import perf_counter                                                   
 
 from neo4j import READ_ACCESS, Driver, GraphDatabase                                                                                                        # Python 드라이버 진입점과 읽기 접근 모드
 
+from final_team2_fastapi.trade.common import embedding
 from final_team2_fastapi.trade.common.neo4j_connection import driver_arguments                                                                                     # URI 옵션을 드라이버가 받는 연결 인자로 분리
 from final_team2_fastapi.trade.common.neo4j_db_session import Neo4jDbSession, log_cypher_replay, log_cypher_result                                                 # Mapper 래퍼와 Cypher 재현·결과 로그
 from final_team2_fastapi.trade.common.query_log_config import attach_cypher_file_handler, load_project_environment                                                 # 프로젝트 환경 로드와 요청별 Cypher 파일 로그
@@ -519,7 +520,7 @@ class TradeRepository:
         BM25 순위(청크 ID 목록)는 Python(Kiwi+BM25)이 만들어 바인드로 전달하고, 코사인 검색·RRF·상위 후보 선정은 한 Cypher 에서 처리한다.
         """
         rows = self.select("select_fused_chunks",
-                           {"vector": vector, "candidate_count": 1000, "search_count": search_count, "fused_count": limit, "rrf_c": RRF_C,
+                           {"vector": vector, "vector_index": embedding.spec().graph_index, "candidate_count": 1000, "search_count": search_count, "fused_count": limit, "rrf_c": RRF_C,
                             "case_keyword_ids": keyword_ids["CLASSIFICATION_DECISION"], "rule_keyword_ids": keyword_ids["CLASSIFICATION_RULE"],
                             "case_artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH),
                             "rule_artifact_ids": policy.allowed(RULE_DOC, RAG_PATH, EMBEDDING_PATH)})                                           # 사례·규정의 허용 원천을 각각 바인드
@@ -533,7 +534,7 @@ class TradeRepository:
     def search_bundle(self, policy: DataUsagePolicy, vector: list[float], keyword_ids: dict[str, list[str]], search_count: int,
                       fused_count: int, entries: list[int], max_cases: int) -> tuple[dict[str, list[dict]], list[dict]]:
         rows = self.select("select_search_bundle",
-                           {"vector": vector, "candidate_count": 1000, "search_count": search_count, "fused_count": fused_count, "rrf_c": RRF_C,
+                           {"vector": vector, "vector_index": embedding.spec().graph_index, "candidate_count": 1000, "search_count": search_count, "fused_count": fused_count, "rrf_c": RRF_C,
                             "case_keyword_ids": keyword_ids["CLASSIFICATION_DECISION"], "rule_keyword_ids": keyword_ids["CLASSIFICATION_RULE"],
                             "case_artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH),
                             "rule_artifact_ids": policy.allowed(RULE_DOC, RAG_PATH, EMBEDDING_PATH),
@@ -546,7 +547,7 @@ class TradeRepository:
         """[(청크 ID, 코사인 유사도)]. Neo4j 점수 (1 + 코사인) / 2 를 코사인 유사도로 되돌린다. 허용 파일만 대상이다."""
         data_kind = CLSF_DECISION if document_kind == "CLASSIFICATION_DECISION" else RULE_DOC                                                               # 문서 종류를 정책 종류로
         rows = self.select("select_chunks_by_vector",
-                           {"vector": vector, "document_kind": document_kind, "limit_count": limit, "candidate_count": 1000,                                # 인덱스 후보를 충분히 받고 허용 파일로 거름
+                           {"vector": vector, "vector_index": embedding.spec().graph_index, "document_kind": document_kind, "limit_count": limit, "candidate_count": 1000,                                # 인덱스 후보를 충분히 받고 허용 파일로 거름
                             "artifact_ids": policy.allowed(data_kind, RAG_PATH, EMBEDDING_PATH)})
         return [(row["chunk_id"], 2.0 * float(row["score"]) - 1.0) for row in rows]
 

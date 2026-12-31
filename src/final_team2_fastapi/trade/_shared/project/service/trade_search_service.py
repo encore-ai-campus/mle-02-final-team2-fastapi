@@ -10,22 +10,20 @@
 """
 
 import logging                                                                                                             # 검색 경과와 정책·색인 준비의 진단 로그
-import math                                                                                                                # 벡터 값 확인
 import re                                                                                                                  # 사례가 인용한 통칙·주 찾기
 import threading                                                                                                           # 검색 대상을 한 번만 읽기
-from time import perf_counter                                                                                              # 호출 시간 측정용 단조 증가 타이머
 from concurrent.futures import ThreadPoolExecutor                                                                          # 벡터·키워드 검색 동시 실행
 from contextvars import copy_context                                                                                       # 별도 검색 스레드에서도 요청 로그 컨텍스트를 유지
 
 from kiwipiepy import Kiwi, Token                                                                                          # 한국어 형태소 분석기
 from openai import OpenAI                                                                                                  # 검색 임베딩과 HS 후보 선택에 사용하는 모델 Client 타입
 
-from final_team2_fastapi.trade.common import openai_usage
+from final_team2_fastapi.trade.common import embedding
 from pydantic import BaseModel, Field                                                                                      # HS 후보 선택 결과의 필드와 자료형 정의
 from rank_bm25 import BM25Okapi                                                                                            # 메모리 BM25
 
 from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
-from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
+from ..config import (ANSWER_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)                           # 검색 집합 크기, 임베딩·관세 설정 및 RRF 상수
 from ..performance import add_embedding                                                                                    # 임베딩 호출 시간·토큰 누적
 from .data_usage_service import read_with_fallback
@@ -359,17 +357,7 @@ class TradeSearchService:
     # 질문 검색 문장을 OpenAI 임베딩에 보내 유효한 고정 차원 벡터를 반환
     # ==============================================================
     def embed(self, text: str) -> list[float] | None:
-        if not openai_usage.reserve_embedding():   # 오늘 상한을 다 썼으면 벡터 검색 없이 진행
-            return None
-        started = perf_counter()                                                                                           # 임베딩 호출 시간 측정 시작
-        response = self.client.embeddings.create(model=EMBEDDING_MODEL, dimensions=EMBEDDING_DIMENSION, input=[text])      # 입력 한 건을 지정한 모델과 차원으로 벡터화
-        openai_usage.record("embed", "query", EMBEDDING_MODEL, getattr(response.usage, "total_tokens", None))
-        add_embedding(perf_counter() - started, getattr(response.usage, "total_tokens", None))                             # API 가 알려 준 토큰 수만 기록(없으면 None)
-        vector = response.data[0].embedding                                                                                # 입력 목록의 첫 문장에 대응하는 응답 벡터
-
-        if len(vector) != EMBEDDING_DIMENSION or not all(math.isfinite(value) for value in vector):                        # 지정 차원과 NaN·무한대가 아닌 원소인지 검증
-            raise ValueError("질문 벡터의 차원 또는 숫자 값이 올바르지 않습니다.")                                                              # 부정확한 벡터를 DB 검색에 전달하지 않고 입력 단계에서 실패
-        return vector                                                                                                      # 차원과 모든 원소가 유한한 검증 완료 벡터 반환
+        return embedding.embed_query(self.client, text, add_embedding)
 
     # ==============================================================
     # 청크 검색: 벡터와 BM25 순위를 RRF 로 합친다 (LLM 재순위화 없음. 대신 사례를 MAX_CASES 건까지 근거로 쓴다)

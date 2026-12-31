@@ -14,6 +14,7 @@ import time
 from openai import APIStatusError, OpenAI
 
 from final_team2_fastapi.service.api_error import ApiError
+from final_team2_fastapi.trade.common import embedding
 from final_team2_fastapi.trade.common import openai_usage
 from final_team2_fastapi.trade.engines.simple_project_graph.llm_provider import LOCAL, OPENAI, local_settings
 
@@ -56,6 +57,7 @@ def validate_settings() -> None:
     provider = (os.getenv("TRADE_LLM_PROVIDER") or LOCAL).strip().lower()
     if provider not in (LOCAL, OPENAI):
         raise ValueError("TRADE_LLM_PROVIDER 는 local 또는 openai 여야 해요")
+    embedding.spec()
     if openai_usage.limit_of(openai_usage.EMBED_LIMIT) is None:
         raise ValueError(f"{openai_usage.EMBED_LIMIT} 는 0 이상의 정수여야 해요")
     if openai_chat_enabled():

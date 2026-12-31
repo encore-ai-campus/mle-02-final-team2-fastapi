@@ -94,4 +94,5 @@ def create_local_chat_model(callbacks: list, structured: bool = False) -> BaseCh
         body["schema_descriptions"] = True
     client = local_client()
     return init_chat_model(f"openai:{local_settings()['HYEMI_MODEL']}", temperature=0, max_retries=2, use_responses_api=False,
-                           client=client.chat.completions, root_client=client, extra_body=body, callbacks=callbacks)
+                           client=client.chat.completions, root_client=client, extra_body=body, callbacks=callbacks,
+                           api_key=local_settings()["HYEMI_API_KEY"], base_url=local_settings()["HYEMI_BASE_URL"])
