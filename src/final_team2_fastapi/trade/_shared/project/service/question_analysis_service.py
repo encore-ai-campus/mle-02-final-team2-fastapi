@@ -9,15 +9,19 @@ from datetime import date                                                       
 import re                                                                                                                        # HS 코드·연번 추출
 from typing import Literal, TypedDict, TypeVar                                                                                              # 주제 값 제한
 
+from langchain.chat_models import init_chat_model                                                                                # 공급자 문자열로 채팅 모델 생성
 from langchain_core.language_models import BaseChatModel                                                                         # init_chat_model 이 반환하는 채팅 모델 타입
 from langchain_core.messages import HumanMessage, SystemMessage                                                                  # LLM 입력 메시지 형식
 from langchain_core.runnables import Runnable                                                                                    # with_structured_output 이 반환하는 실행 가능 객체 타입
 from openai import OpenAI                                                                                                        # 모델 호출 client
+
+from final_team2_fastapi.trade.common import openai_usage
 from pydantic import BaseModel, Field                                                                                            # 구조화 출력 스키마
 
 from ..model.rule_model import drop_accessories
+from ..config import ANSWER_MODEL
 from ..detail_log import DetailLogCallback, log_exception, write  # 상세 로그(TRADE_DETAIL_LOG=1 일 때만 기록)
-from ..llm_provider import create_local_chat_model  # 화면에서 고른 답변 LLM
+from ..llm_provider import create_local_chat_model, is_local_answer  # 화면에서 고른 답변 LLM
 from ..performance import PerformanceCallback                                                                                    # LLM 호출 시간·토큰 측정 callback                                                                                                # 질문 분석·근거 검증 모델 이름
 from ..model.agent_state_model import QuestionReference                                                                          # 기준일 정보 자료형
 from .question_intent_service import INTENT_PROMPT, LOOKUPS, NAMES_HEADER, Intent, settle_intents, topics_for  # 의도 기준 (네 패키지 같음)
@@ -169,11 +173,15 @@ def introduced_goods(goods: str, question: str) -> str:
 
 
 # ==============================================================
-# 자체 GPU 서버를 쓰는 LangChain 채팅 객체 조립
+# 주입된 OpenAI Client를 재사용하는 LangChain 채팅 객체 조립
 # ==============================================================
 def create_chat_model(client: OpenAI) -> BaseChatModel:
-    """자체 GPU 서버의 채팅 모델. client 는 임베딩용 OpenAI Client 라 채팅에는 쓰지 않는다."""
-    return create_local_chat_model([PerformanceCallback(), DetailLogCallback()])
+    """OpenAI client 를 쓰는 LangChain 채팅 모델 (재시도 없음)."""
+    if is_local_answer():                                                                                                        # 화면에서 원격 LLM 을 고른 요청
+        return create_local_chat_model([PerformanceCallback(), DetailLogCallback()])
+    return init_chat_model(f"openai:{ANSWER_MODEL}", reasoning_effort="none", max_retries=0,
+                           client=client.chat.completions, root_client=client,
+                           callbacks=[PerformanceCallback(), DetailLogCallback(), openai_usage.OpenAIUsageCallback()])                                                                    # 모델 호출마다 시간·토큰을 요청 성능 기록에 남김                                                   # 주입된 SDK Client를 LangChain 요청 객체와 연결
 
 
 # ==============================================================
@@ -185,8 +193,10 @@ def ask_structured(client: OpenAI, schema: type[StructuredAnswer], instruction: 
     """구조화 출력으로 LLM 에 한 번 묻기 (유료 API 1회). 실패하면 None."""
 
     try:
-        # 형식은 서버가 json_schema 로 강제한다 (함수 호출도 되지만 글로 답할 수 있음)
-        model: Runnable = create_local_chat_model([PerformanceCallback(), DetailLogCallback()], structured=True).with_structured_output(schema, method="json_schema")
+        if is_local_answer():                                                                                                    # 원격 LLM 은 형식을 서버가 강제하는 json_schema 로 부름 (함수 호출도 되지만 글로 답할 수 있음)
+            model: Runnable = create_local_chat_model([PerformanceCallback(), DetailLogCallback()], structured=True).with_structured_output(schema, method="json_schema")
+        else:
+            model = create_chat_model(client).with_structured_output(schema, method="function_calling")                    # 함수 호출 방식으로 Pydantic 응답 계약을 모델에 전달
         result = model.invoke([SystemMessage(content=instruction), HumanMessage(content=content)])                               # 지시문과 질문을 다른 메시지 역할로 전송
     except Exception as error:
         logger.warning("LLM 호출 실패: %s %s", schema.__name__, type(error).__name__)                                                # 응답 원문을 남기지 않고 스키마와 예외 유형만 기록

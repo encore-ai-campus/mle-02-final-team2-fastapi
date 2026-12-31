@@ -17,6 +17,7 @@ from contextvars import copy_context
 from pydantic import BaseModel, Field
 
 from ..config import RULE_MAX_CHAPTERS
+from ..llm_provider import is_local_answer
 from ..model.candidate_tree_model import CandidateTree, TreeNode, TreeQuestion
 from ..model.classification_state_model import STAGE_LABELS, ClassificationCase, ItemState, StageCondition
 from ..model.hs_chapter_model import CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter
@@ -333,7 +334,7 @@ class TreeRuleNavigator(RuleNavigator):
         if self.blocked:
             return None
         self.calls += 1
-        step = ask_structured(self.client, TreeStep, TREE_PROMPT + COMPACT_JSON, content)
+        step = ask_structured(self.client, TreeStep, TREE_PROMPT + (COMPACT_JSON if is_local_answer() else ""), content)
 
         if step is None and self.wide:                                                  # 질문 만들기에 실패해도 넓게 고른 호는 보여 줌
             step = TreeStep()

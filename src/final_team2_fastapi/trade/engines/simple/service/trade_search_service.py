@@ -20,11 +20,13 @@ from datetime import datetime                                                   
 
 from kiwipiepy import Kiwi, Token                                                                                         # 한국어 형태소 분석기
 from openai import OpenAI                                                                                                 # 임베딩과 구조화 모델 요청에 사용할 Client
+
+from final_team2_fastapi.trade.common import openai_usage
 from pydantic import BaseModel, Field                                                                                     # HS 후보 선택 응답 필드를 정의하는 스키마
 from rank_bm25 import BM25Okapi                                                                                           # 메모리 BM25
 
 from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
-from ..config import (EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
+from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)                          # OpenAI 모델과 검색 폭·근거 상한·RRF 상수
 from ..performance import add_embedding                                                                                   # 임베딩 호출 시간·토큰 누적
 from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
@@ -294,9 +296,12 @@ class TradeSearchService:
                                                                                                                           # ==============================================================
                                                                                                                           # 질문 검색 문장을 OpenAI 임베딩에 보내 유효한 고정 차원 벡터를 반환
                                                                                                                           # ==============================================================
-    def embed(self, text: str) -> list[float]:
+    def embed(self, text: str) -> list[float] | None:
+        if not openai_usage.reserve_embedding():   # 오늘 상한을 다 썼으면 벡터 검색 없이 진행
+            return None
         started = perf_counter()                                                                                          # 임베딩 호출 시간 측정 시작
         response = self.client.embeddings.create(model=EMBEDDING_MODEL, dimensions=EMBEDDING_DIMENSION, input=[text])     # 입력 한 건을 지정한 모델과 차원으로 벡터화
+        openai_usage.record("embed", "query", EMBEDDING_MODEL, getattr(response.usage, "total_tokens", None))
         add_embedding(perf_counter() - started, getattr(response.usage, "total_tokens", None))                            # API 가 알려 준 토큰 수만 기록(없으면 None)
         vector = response.data[0].embedding                                                                               # 입력 목록의 첫 문장에 대응하는 응답 벡터
 
@@ -318,10 +323,10 @@ class TradeSearchService:
                                                                                                                           # 유사도·순위는 반환할 청크에 덧붙이며 한 검색에서 빠진 순위는 None으로 표시한다.
                                                                                                                           # --------------------------------------------------------------
         with ThreadPoolExecutor(max_workers=1) as pool:                                                                   # Oracle Vector 검색 작업을 별도 스레드로 실행
-            vector_task = pool.submit(copy_context().run, self.repository.search_chunks_by_vector,                        # 요청 로그 구분 유지
+            vector_task = None if vector is None else pool.submit(copy_context().run, self.repository.search_chunks_by_vector,                        # 요청 로그 구분 유지
                                       self.policy, vector, document_kind, SEARCH_TOP_K)
             keyword_ids: list[str] = corpus.search_chunks(query, document_kind, SEARCH_TOP_K)                             # 현재 스레드에서 같은 자료 종류의 BM25 상위 ID 계산
-            by_vector: list[tuple[str, float]] = vector_task.result()                                                     # Oracle 작업 완료를 기다리고 작업 예외는 그대로 전달
+            by_vector: list[tuple[str, float]] = vector_task.result() if vector_task else []                                                     # Oracle 작업 완료를 기다리고 작업 예외는 그대로 전달
         similarity: dict[str, float] = dict(by_vector)                                                                    # 벡터 검색의 청크 ID와 유사도를 표시용 조회 표로 변환
         vector_ids: list[str] = [chunk_id for chunk_id, _ in by_vector if chunk_id in corpus.by_id]                       # 로컬 코퍼스가 알지 못하는 DB ID는 결합 후보에서 제외
         ranked: list[str] = rrf_fusion([vector_ids, keyword_ids], FUSED_TOP_K)                                            # 유사도와 BM25 점수를 직접 합산하지 않고 순위만 결합

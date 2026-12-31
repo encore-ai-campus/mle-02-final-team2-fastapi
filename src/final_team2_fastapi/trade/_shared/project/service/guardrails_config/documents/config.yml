@@ -6,7 +6,7 @@
 models:
   - type: main
     engine: openai
-    model: local-model  # 실행할 때 HYEMI_MODEL 로 바꿈
+    model: gpt-6-luna
     parameters:
       reasoning_effort: none
       max_retries: 0

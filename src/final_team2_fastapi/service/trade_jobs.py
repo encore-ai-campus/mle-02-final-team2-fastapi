@@ -15,6 +15,7 @@ from final_team2_fastapi.schemas.envelope import ErrorDetail
 from final_team2_fastapi.schemas.trade import TradeJobRequest, TradeJobView
 from final_team2_fastapi.service import llm_select, trade_engine
 from final_team2_fastapi.service.api_error import ApiError
+from final_team2_fastapi.trade.common import openai_usage
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ class Job:
     status: str = "QUEUED"
     progress: list[str] = field(default_factory=list)
     llm: str | None = None
+    fallback: bool = False
     result: dict | None = None
     failure: ErrorDetail | None = None
     finished: float | None = None
@@ -38,7 +40,7 @@ _lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="trade-job")
 
 
-def submit(request: TradeJobRequest, request_id: str) -> Job:
+def submit(request: TradeJobRequest, request_id: str, member_id: str = "") -> Job:
     with _lock:
         now = time.time()
         for key in [k for k, j in _jobs.items() if j.finished and now - j.finished > KEEP_SECONDS]:
@@ -55,16 +57,21 @@ def submit(request: TradeJobRequest, request_id: str) -> Job:
             raise ApiError(429, "BUSY", "처리 중인 질문이 많습니다. 잠시 뒤 다시 시도해 주세요.")
         job = Job(job_id=uuid.uuid4().hex)
         _jobs[job.job_id] = job
-    _pool.submit(copy_context().run, _run, job, request, previous, request_id)
+    _pool.submit(copy_context().run, _run, job, request, previous, request_id, member_id)
     return job
 
 
-def _run(job: Job, request: TradeJobRequest, previous: dict | None, request_id: str) -> None:
+def _run(job: Job, request: TradeJobRequest, previous: dict | None, request_id: str, member_id: str) -> None:
     job.status = "RUNNING"
+    openai_usage.member_id.set(member_id)
+    notes: set[str] = set()
+    openai_usage.notes.set(notes)
     try:
-        job.llm = llm_select.choose()
+        job.llm, job.fallback = llm_select.choose(member_id)
         job.result = trade_engine.ask(request.question, job.llm, previous, request.facts, job.progress.append,
                                       request.selected_codes)
+        if "embed_skipped" in notes:
+            job.result["notices"] = [openai_usage.EMBED_SKIPPED_NOTICE, *(job.result.get("notices") or [])]
         job.status = "DONE"
     except ApiError as error:
         job.failure = ErrorDetail(code=error.code, message=error.message)
@@ -102,5 +109,6 @@ def get(job_id: str) -> Job:
 
 
 def view(job: Job) -> TradeJobView:
-    return TradeJobView(job_id=job.job_id, job_status=job.status, progress=list(job.progress), llm=job.llm, failure=job.failure,
+    return TradeJobView(job_id=job.job_id, job_status=job.status, progress=list(job.progress), llm=job.llm,
+                        fallback=job.fallback, failure=job.failure,
                         result=trade_engine.to_view(job.result) if job.result else None)

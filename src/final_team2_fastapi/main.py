@@ -7,12 +7,13 @@ from fastapi import FastAPI                                                     
 from final_team2_fastapi import __version__                                     # 서비스 버전
 from final_team2_fastapi.exception_handlers import register_exception_handlers  # 공통 예외 처리
 from final_team2_fastapi.router import health_router, trade_router              # 상태 확인·질문 라우터
-from final_team2_fastapi.service import internal_auth, trade_engine             # 내부 토큰 검사와 엔진 준비
+from final_team2_fastapi.service import internal_auth, llm_select, trade_engine  # 내부 토큰, 설정 검사, 엔진 준비
 
 
 # 첫 질문이 느리지 않게 검색 색인을 미리 올린다. TRADE_WARM_UP=true 일 때만 한다.
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    llm_select.validate_settings()                                              # OpenAI 상한 설정이 틀리면 뜨지 않는다
     if (os.getenv("TRADE_WARM_UP") or "").strip().lower() == "true":
         trade_engine.warm_up()
     yield
@@ -38,4 +39,6 @@ def run() -> None:
         raise SystemExit("TRADE_INTERNAL_TOKEN 을 32자 이상으로 설정하세요.")
     host = os.getenv("APP_HOST", "127.0.0.1")                                   # 수신 주소
     port = int(os.getenv("APP_PORT", "8000"))                                   # 수신 포트
+    if host not in ("127.0.0.1", "localhost", "::1"):                           # 외부에 직접 열지 않는다
+        raise SystemExit("APP_HOST 는 127.0.0.1 이어야 합니다.")
     uvicorn.run(app, host=host, port=port)                                      # 서버 실행

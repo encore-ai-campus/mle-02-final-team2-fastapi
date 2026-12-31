@@ -1,6 +1,6 @@
-"""답변 LLM(자체 GPU 서버)의 접속 설정과 채팅 모델입니다. 안전 검사(Guardrails)도 같은 서버를 쓰고, 임베딩만 OpenAI API 입니다.
+"""답변 LLM(기본 자체 GPU 서버, 설정으로 OpenAI 선택)과 RAGAS 채점 LLM 의 선택지, 원격 접속 설정입니다. 안전 검사(Guardrails)는 답변 LLM 을 따라가고, 임베딩은 항상 OpenAI API 입니다.
 
-답변·안전 검사에는 OpenAI 를 쓰지 않습니다. 서버는 OpenAI 호환 API(.env 의 HYEMI_API_KEY·HYEMI_BASE_URL·HYEMI_MODEL)이며 추론(Thinking)을 끄고 부릅니다.
+원격 LLM 은 OpenAI 호환 API(.env 의 HYEMI_API_KEY·HYEMI_BASE_URL·HYEMI_MODEL)이며 모델은 HYEMI_MODEL 로 바꿉니다. 추론(Thinking)을 끄고 부릅니다.
 """
 
 from contextvars import ContextVar                                                                  # 요청마다 다른 답변 LLM 선택
@@ -13,12 +13,15 @@ from langchain.chat_models import init_chat_model                               
 from langchain_core.language_models import BaseChatModel                                           # 채팅 모델 자료형
 from openai import OpenAI                                                                          # OpenAI 호환 Client
 
+OPENAI = "openai"                                                                                  # 설정으로 켠 경우만 (상한 필수)
 LOCAL = "local"                                                                                    # 원격 LLM
+LLM_LABELS = {OPENAI: "OpenAI API", LOCAL: "자체 GPU 서버"}                                               # 화면 선택지 이름
 LOCAL_TIMEOUT = 180                                                                                # 원격 LLM 요청 하나의 제한 시간(초). 대기열에서 기다리는 시간 포함
 THINKING_OFF = {"enable_thinking": False}                                                          # 추론 끄기
 LOCAL_ANSWER_TOKENS = 4096                                                                         # 원격 답변의 출력 한도 (서버가 받는 상한)
-answer_llm: ContextVar[str] = ContextVar("trade_answer_llm", default=LOCAL)                        # 추적 기록에 남기는 답변 LLM 이름
-BLOCKED_HOSTS = ("openai.com", "openai.azure.com")                                                 # 답변에 쓸 수 없는 호스트
+answer_llm: ContextVar[str] = ContextVar("trade_answer_llm", default=LOCAL)                        # 이번 요청의 답변 LLM. 정하지 않으면 GPU 서버
+BLOCKED_HOSTS = ("openai.com", "openai.azure.com")                                                 # GPU 서버 주소로 쓸 수 없는 호스트 (상한 우회 방지)
+guard_llm: ContextVar[str] = ContextVar("trade_guard_llm", default="")                             # 안전 검사만 따로 정할 때 씀 (평가). 비면 answer_llm 과 같음
 
 
 # ==============================================================
@@ -55,6 +58,20 @@ def local_settings() -> dict[str, str]:                                         
     if not host or any(host == blocked or host.endswith(f".{blocked}") for blocked in BLOCKED_HOSTS):
         raise ValueError("HYEMI_BASE_URL 은 자체 GPU 서버 주소여야 해요")                                     # 주소 값은 문구에 넣지 않음
     return values                                                                                  # 접속 값 세 개
+
+
+# ==============================================================
+# 이번 요청이 원격 LLM 으로 답하는지
+# ==============================================================
+def is_local_answer() -> bool:
+    return answer_llm.get() == LOCAL
+
+
+# ==============================================================
+# 이번 요청의 안전 검사를 원격 LLM 으로 하는지. guard_llm 을 정하지 않으면 답변 LLM 을 따라감
+# ==============================================================
+def is_local_guard() -> bool:
+    return (guard_llm.get() or answer_llm.get()) == LOCAL
 
 
 # ==============================================================

@@ -19,11 +19,13 @@ from contextvars import copy_context                                            
 
 from kiwipiepy import Kiwi, Token                                                                                          # 한국어 형태소 분석기
 from openai import OpenAI                                                                                                  # 검색 임베딩과 HS 후보 선택에 사용하는 모델 Client 타입
+
+from final_team2_fastapi.trade.common import openai_usage
 from pydantic import BaseModel, Field                                                                                      # HS 후보 선택 결과의 필드와 자료형 정의
 from rank_bm25 import BM25Okapi                                                                                            # 메모리 BM25
 
 from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
-from ..config import (EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
+from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)                           # 검색 집합 크기, 임베딩·관세 설정 및 RRF 상수
 from ..performance import add_embedding                                                                                    # 임베딩 호출 시간·토큰 누적
 from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
@@ -354,9 +356,12 @@ class TradeSearchService:
     # ==============================================================
     # 질문 검색 문장을 OpenAI 임베딩에 보내 유효한 고정 차원 벡터를 반환
     # ==============================================================
-    def embed(self, text: str) -> list[float]:
+    def embed(self, text: str) -> list[float] | None:
+        if not openai_usage.reserve_embedding():   # 오늘 상한을 다 썼으면 벡터 검색 없이 진행
+            return None
         started = perf_counter()                                                                                           # 임베딩 호출 시간 측정 시작
         response = self.client.embeddings.create(model=EMBEDDING_MODEL, dimensions=EMBEDDING_DIMENSION, input=[text])      # 입력 한 건을 지정한 모델과 차원으로 벡터화
+        openai_usage.record("embed", "query", EMBEDDING_MODEL, getattr(response.usage, "total_tokens", None))
         add_embedding(perf_counter() - started, getattr(response.usage, "total_tokens", None))                             # API 가 알려 준 토큰 수만 기록(없으면 None)
         vector = response.data[0].embedding                                                                                # 입력 목록의 첫 문장에 대응하는 응답 벡터
 
@@ -380,10 +385,10 @@ class TradeSearchService:
         # BM25는 메모리에서 계산하고 두 결과를 모두 확보한 다음 순위 위치로 RRF를 계산한다.
         # --------------------------------------------------------------
         with ThreadPoolExecutor(max_workers=1) as pool:                                                                    # DB 벡터 검색 작업을 별도 스레드로 실행
-            vector_task = pool.submit(copy_context().run, self.repository.search_chunks_by_vector,                         # 요청 로그 구분 유지
+            vector_task = None if vector is None else pool.submit(copy_context().run, self.repository.search_chunks_by_vector,                         # 요청 로그 구분 유지
                                       self.policy, vector, document_kind, SEARCH_TOP_K)
             keyword_ids: list[str] = corpus.search_chunks(query, document_kind, SEARCH_TOP_K)                              # DB 벡터 조회를 기다리는 동안 검색어의 형태소로 키워드 순위 산출
-            by_vector: list[tuple[str, float]] = vector_task.result()                                                      # DB 결과를 기다리고 작업 스레드의 조회 예외를 호출자에 전달
+            by_vector: list[tuple[str, float]] = vector_task.result() if vector_task else []                                                      # DB 결과를 기다리고 작업 스레드의 조회 예외를 호출자에 전달
         similarity: dict[str, float] = dict(by_vector)                                                                     # 벡터 검색의 청크 ID와 유사도를 표시용 조회 표로 변환
         vector_ids: list[str] = [chunk_id for chunk_id, _ in by_vector if chunk_id in corpus.by_id]                        # 현재 코퍼스에 있는 허용 청크의 ID만 벡터 순위에 반영
         ranked: list[str] = rrf_fusion([vector_ids, keyword_ids], limit)                                                   # 점수 크기가 다른 두 검색의 순위 위치를 같은 방식으로 합침
@@ -696,7 +701,10 @@ class TradeSearchService:
         found: dict[str, list[list[ChunkHit]]] = {CASE_KIND: [], RULE_KIND: []}                                            # 검색어별로 사례·규정 순위 결과를 각각 모을 빈 목록
         for query in queries:                                                                                              # 검색어 한 건마다 하나의 임베딩을 사례·규정 두 검색에 재사용
             vector: list[float] = self.embed(query)                                                                        # 동일 질의의 DB 벡터·BM25 검색에 사용할 임베딩 생성
-            if bundled:                                                                                                    # 묶음 B: 검색 + 근거 결정 고르기 + 결정 원문
+            if vector is None:   # 임베딩 상한: DB 벡터 조회 없이 키워드 순위만 쓴다
+                bundled = False
+                by_kind = {kind: self.search(query, None, kind, top) for kind in found}
+            elif bundled:
                 by_kind, bundled_cases = self.search_bundle(analysis, query, vector, top)                                  # select_search_bundle
             else:                                                                                                          # 비교·재검색은 검색어별 순위를 Python 이 합치고 품명을 대조해야 해서
                 by_kind = self.search_fused(query, vector, top)                                     # 사례·규정의 벡터 검색·RRF·상위 후보 선정을 DB 한 번의 조회로 수행

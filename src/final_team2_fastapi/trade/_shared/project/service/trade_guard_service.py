@@ -28,7 +28,8 @@ from nemoguardrails.rails.llm.options import RailsResult, RailStatus, RailType  
 from final_team2_fastapi.trade.common.background_loop import run_in_background_loop                                             # 전용 이벤트 루프에서 실행
 
 from .. import detail_log                                                                                               # 차단 원인·검사 원문 상세 로그(켠 경우에만)
-from ..llm_provider import LOCAL_ANSWER_TOKENS, THINKING_OFF, local_settings
+from ..llm_provider import LOCAL_ANSWER_TOKENS, THINKING_OFF, is_local_guard, local_settings
+from final_team2_fastapi.trade.common import openai_usage
 from ..tracing import note_span, traced                                                                                             # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
 from ..performance import add_guard                                                                                      # 요청 성능 기록에 Guardrails 검사 결과를 추가
 from ..model.agent_state_model import GuardResult                                                                        # Guardrails 판정 자료형
@@ -145,12 +146,14 @@ class TradeGuardService:
     # ==============================================================
     async def get_rails(self, config_name: str) -> Guardrails:
         config_path = str(self.config_root / config_name)
-        key: str = config_path
+        local: bool = is_local_guard()                                                                                   # 공용 루프에도 요청의 contextvars 가 전달됨
+        key: str = f"{config_path}|{'local' if local else 'openai'}"                                                     # 같은 설정이라도 모델마다 따로 만듦
 
         if key not in RAILS:
             config = RailsConfig.from_path(config_path)
 
-            use_local_model(config)                                                    # 모델 접속은 항상 자체 GPU 서버
+            if local:
+                use_local_model(config)
             RAILS[key] = Guardrails(config, use_iorails=False)                                                           # 처음 한 번만 만들고 재사용
         return RAILS[key]
 
@@ -188,6 +191,9 @@ class TradeGuardService:
         finally:
             add_guard(check, perf_counter() - started, status, measure.llm_calls, measure.llm_seconds,                   # 예외가 나도 검사 시간과 ERROR 상태를 기록
                       measure.input_tokens, measure.output_tokens)
+            if not is_local_guard() and (measure.llm_calls or status == "ERROR"):                             # OpenAI 로 검사한 경우 토큰 기록
+                openai_usage.record("chat", f"guard:{check}", None, measure.input_tokens, measure.output_tokens,
+                                    calls=measure.llm_calls or 0)
 
     # NeMo 검사 1회: 통과하면 None, 차단하면 차단한 rail 이름, 검사를 못 하면 RuntimeError
 

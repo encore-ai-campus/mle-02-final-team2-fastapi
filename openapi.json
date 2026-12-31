@@ -34,15 +34,31 @@
         ],
         "summary": "질문 작업 접수",
         "operationId": "createTradeJob",
+        "parameters": [
+          {
+            "name": "X-Member-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9_-]*$",
+              "description": "백엔드가 확인한 승인 회원 ID. OpenAI 를 쓰려면 필수",
+              "default": "",
+              "title": "X-Member-Id"
+            },
+            "description": "백엔드가 확인한 승인 회원 ID. OpenAI 를 쓰려면 필수"
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TradeJobRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "202": {
@@ -110,6 +126,51 @@
         }
       }
     },
+    "/internal/v1/trade/usage": {
+      "get": {
+        "tags": [
+          "trade"
+        ],
+        "summary": "OpenAI 사용량 (관리자용)",
+        "operationId": "getOpenAIUsage",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_OpenAIUsageView_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/trade/sources": {
       "get": {
         "tags": [
@@ -134,6 +195,98 @@
   },
   "components": {
     "schemas": {
+      "DayUsage": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "chatRequests": {
+            "type": "integer",
+            "title": "Chatrequests"
+          },
+          "embedRequests": {
+            "type": "integer",
+            "title": "Embedrequests"
+          },
+          "chatInputTokens": {
+            "type": "integer",
+            "title": "Chatinputtokens"
+          },
+          "chatOutputTokens": {
+            "type": "integer",
+            "title": "Chatoutputtokens"
+          },
+          "embedTokens": {
+            "type": "integer",
+            "title": "Embedtokens"
+          },
+          "costUsd": {
+            "type": "number",
+            "title": "예상 비용. 단가를 설정하지 않은 호출은 빠진다"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberUsage"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "chatRequests",
+          "embedRequests",
+          "chatInputTokens",
+          "chatOutputTokens",
+          "embedTokens",
+          "costUsd"
+        ],
+        "title": "DayUsage"
+      },
+      "Envelope_OpenAIUsageView_": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenAIUsageView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "title": "Envelope[OpenAIUsageView]"
+      },
       "Envelope_TradeJobAccepted_": {
         "properties": {
           "requestId": {
@@ -319,6 +472,96 @@
         ],
         "title": "HealthResponse"
       },
+      "MemberUsage": {
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "title": "Memberid"
+          },
+          "chatRequests": {
+            "type": "integer",
+            "title": "Chatrequests"
+          },
+          "inputTokens": {
+            "type": "integer",
+            "title": "Inputtokens"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "title": "Outputtokens"
+          },
+          "costUsd": {
+            "type": "number",
+            "title": "Costusd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "memberId",
+          "chatRequests",
+          "inputTokens",
+          "outputTokens",
+          "costUsd"
+        ],
+        "title": "MemberUsage"
+      },
+      "OpenAIUsageView": {
+        "properties": {
+          "chatEnabled": {
+            "type": "boolean",
+            "title": "Chatenabled"
+          },
+          "chatDailyLimit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatdailylimit"
+          },
+          "chatUserDailyLimit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatuserdailylimit"
+          },
+          "embedDailyLimit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embeddailylimit"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayUsage"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chatEnabled",
+          "chatDailyLimit",
+          "chatUserDailyLimit",
+          "embedDailyLimit",
+          "days"
+        ],
+        "title": "OpenAIUsageView"
+      },
       "TradeCodeOption": {
         "properties": {
           "code": {
@@ -481,7 +724,12 @@
                 "type": "null"
               }
             ],
-            "title": "답변에 쓴 LLM: local(자체 GPU 서버)"
+            "title": "답변에 쓴 LLM: local(자체 GPU 서버) 또는 openai"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "GPU 서버 대신 OpenAI 로 넘겼는지",
+            "default": false
           },
           "result": {
             "anyOf": [

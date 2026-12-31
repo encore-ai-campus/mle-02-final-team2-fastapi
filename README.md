@@ -52,8 +52,22 @@ uv run pytest -q
 - 응답은 `{requestId, status, data, error}` 틀이며 `/health` 만 감싸지 않는다.
 - 작업은 메모리에 두고 한 번에 하나씩 처리한다. 재시작하면 사라지고, 끝난 작업은 1시간 보관한다.
 - `needsMoreFacts` 가 참이면 최종 답이 아니라 되묻는 상태다. `previousJobId` 와 함께 사실을 `question` 으로 보내거나, `items[].options` 에서 고른 번호를 `selectedCodes`(물품 ID → 번호)로 보낸다.
-- 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `INVALID_SELECTION`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`, `SOURCES_UNAVAILABLE`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `ENGINE_ERROR`.
-- 설정은 `.env.example` 참고. 답변과 안전 검사에는 자체 GPU 서버만 쓰고 OpenAI 로 넘기지 않는다. 임베딩만 OpenAI 를 쓴다(유료).
+- 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `INVALID_SELECTION`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`, `SOURCES_UNAVAILABLE`, `FORBIDDEN`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `OPENAI_LIMIT`, `MEMBER_REQUIRED`, `ENGINE_ERROR`.
+- 설정은 `.env.example` 참고. 임베딩은 어느 LLM 을 골라도 OpenAI 를 쓴다(유료).
+- `/internal` 은 같은 서버에서만 부를 수 있다. 내부 토큰이 맞아도 다른 주소에서 온 요청은 `403` 이다.
+
+## OpenAI 사용량
+
+| 대상 | 상한 | 넘으면 |
+|---|---|---|
+| 자체 GPU 서버 | 없음 | - |
+| OpenAI 채팅 (옵션, 기본 끔) | 하루 전체와 회원별 (질문 수) | "오늘 사용량을 다 썼습니다" 안내. GPU 로 바꾸지 않음 |
+| OpenAI 임베딩 | 하루 전체 (호출 수, 기본 1000) | 키워드·그래프 검색만으로 답하고 안내 문구 표시 |
+
+- 채팅은 전체·회원별 상한이 둘 다 없으면 켤 수 없다(서버가 뜨지 않는다). 백엔드가 `X-Member-Id` 를 붙인 승인 회원 요청만 쓴다.
+- 날짜(한국 시간)별 집계는 `logs/openai_usage.json` 에 남아 재시작해도 유지된다. 서버 프로세스 하나를 전제로 한다.
+- 호출마다 회원 ID, 토큰 수, 예상 비용을 로그에 적는다. 안전 검사 호출은 검사 한 번을 한 줄로 적는다.
+- `GET /internal/v1/trade/usage?days=7` 로 조회한다. 관리자 확인은 백엔드가 한다.
 
 API 를 바꾸면 명세를 다시 만든다.
 
