@@ -7,7 +7,8 @@ from typing import Any
 
 from pydantic.alias_generators import to_camel
 
-from final_team2_fastapi.schemas.trade import TradeResultView
+from final_team2_fastapi.schemas.trade import TradeCodeOption, TradeItemView, TradeResultView
+from final_team2_fastapi.service.api_error import ApiError
 
 ENGINES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
 
@@ -37,7 +38,22 @@ def sources() -> list[dict]:
     return [{"key": key, **info} for key, info in module.TradeRepository().sources.items()]
 
 
-def ask(question: str, llm: str, previous: dict | None, facts: list[str], progress) -> dict:
+def _options(case: dict, item_id: str) -> list[TradeCodeOption]:
+    """트리에서 사용자가 고를 수 있는 번호 (6자리 이상)."""
+    nodes = (case.get("tree") or {}).get("nodes") or []
+    return [TradeCodeOption(code=node["code"], name=node.get("name") or "", parent=node.get("parent") or "")
+            for node in nodes if node.get("component") == item_id and len(node["code"]) > 4]
+
+
+def check_selection(previous: dict, selected: dict[str, str]) -> None:
+    case = previous.get("classification") or {}
+    for item_id, code in selected.items():
+        if code not in {option.code for option in _options(case, item_id)}:
+            raise ApiError(422, "INVALID_SELECTION", "고를 수 없는 번호입니다.")
+
+
+def ask(question: str, llm: str, previous: dict | None, facts: list[str], progress,
+        selected: dict[str, str] | None = None) -> dict:
     """previous: 앞 작업의 엔진 결과. 있으면 question 은 되묻기에 대한 답이다."""
     controller, name = _controller()
     provider = importlib.import_module(f"final_team2_fastapi.trade.engines.{name}.llm_provider")
@@ -49,7 +65,10 @@ def ask(question: str, llm: str, previous: dict | None, facts: list[str], progre
             f"final_team2_fastapi.trade.engines.{name}.service.trade_classification_stage_service")
         choices = dict(previous.get("choices") or {})
         choices["facts"] = list(dict.fromkeys([*choices.get("facts", []), *facts]))
-        options["choices"] = stage.answer_choices(previous.get("classification"), choices, said=question)
+        case = previous.get("classification")
+        if selected:  # 고른 번호를 트리에 적으면 엔진이 다시 찾지 않고 그 번호를 검토한다
+            case = case | {"tree": case["tree"] | {"selected": selected}}
+        options["choices"] = stage.answer_choices(case, choices, said=question)
         question = previous["question"]
         if "reuse" in inspect.signature(answer).parameters:
             options["reuse"] = previous.get("search_reuse")
@@ -68,6 +87,14 @@ def _camel(value: Any) -> Any:
 def to_view(result: dict) -> TradeResultView:
     case = result.get("classification") or {}
     questions = case.get("questions") or (result.get("rule_path") or {}).get("questions") or []
+    items = [TradeItemView(
+        item_id=item["item_id"], name=item.get("name") or "", stage=item.get("stage") or "",
+        status=item.get("status") or "",
+        decided=[{"stage": stage, "code": row.get("code"), "name": row.get("name")}
+                 for stage, row in (item.get("selected") or {}).items()],
+        options=_options(case, item["item_id"])) for item in case.get("items") or []]
+    asking = any(item.status == "ASKING" for item in items)
+    reviews = (case.get("tree") or {}).get("review") or []
     evidence = [{"id": doc.get("id"), "kind": doc.get("kind"), "title": doc.get("title"), "locator": doc.get("locator")}
                 for doc in result.get("documents") or []]
     return TradeResultView(
@@ -75,8 +102,10 @@ def to_view(result: dict) -> TradeResultView:
         answer=result.get("answer"),
         reason=result.get("withheld_reason") or result.get("blocked_reason"),
         badge=result.get("badge"),
-        needs_more_facts=bool(questions) and result.get("status") == "ANSWERED",
+        needs_more_facts=result.get("status") == "ANSWERED" and (asking or bool(questions)),
         questions=_camel(questions),
+        items=items,
+        reviews=_camel(reviews),
         hs_candidates=_camel(result.get("hs_candidates") or []),
         evidence=evidence,
         # HS 번호를 키로 둔 dict 는 배열로 바꾼다.

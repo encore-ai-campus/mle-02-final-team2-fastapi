@@ -33,10 +33,14 @@ def wait_done(client, job_id):
     raise AssertionError("작업이 끝나지 않았어요")
 
 
-def fake_result(question, llm, previous, facts, progress):
+def fake_result(question, llm, previous, facts, progress, selected=None):
     progress("검색")
     return {"question": question, "status": "ANSWERED", "answer": "답",
-            "classification": {"questions": [] if previous else [{"id": "q1", "yes_fact": "네"}]},
+            "classification": {"questions": [] if previous else [{"id": "q1", "yes_fact": "네"}],
+                               "items": [{"item_id": "I1", "name": "이어폰", "stage": "NATIONAL",
+                                          "status": "DONE" if previous else "ASKING"}],
+                               "tree": {"nodes": [{"code": "8518", "parent": "85", "component": "I1"},
+                                                  {"code": "851830", "parent": "8518", "component": "I1", "name": "이어폰"}]}},
             "documents": [{"id": "d1", "kind": "case", "title": "제목", "text": "본문", "locator": "p1"}],
             "national_codes": {"851830": [{"code": "8518300000", "name": "이어폰"}]}}
 
@@ -68,6 +72,12 @@ def test_job_result_and_follow_up(client, monkeypatch):
     body = {"question": "무선이에요", "previousJobId": first["jobId"]}
     second = wait_done(client, client.post(JOBS, json=body, headers=HEADERS).json()["data"]["jobId"])
     assert second["result"]["needsMoreFacts"] is False
+
+    assert [o["code"] for o in first["result"]["items"][0]["options"]] == ["851830"]
+    pick = {"previousJobId": first["jobId"], "selectedCodes": {"I1": "851830"}}
+    assert client.post(JOBS, json=pick, headers=HEADERS).status_code == 202
+    bad = client.post(JOBS, json=pick | {"selectedCodes": {"I1": "999999"}}, headers=HEADERS)
+    assert bad.json()["error"]["code"] == "INVALID_SELECTION"
 
 
 def test_errors_hide_details(client, monkeypatch):

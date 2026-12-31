@@ -50,6 +50,8 @@ def submit(request: TradeJobRequest, request_id: str) -> Job:
             if before is None or before.result is None:
                 raise ApiError(404, "PREVIOUS_JOB_NOT_FOUND", "이어서 답할 앞 작업이 없습니다. 처음부터 다시 질문해 주세요.")
             previous = before.result
+            if request.selected_codes:
+                trade_engine.check_selection(previous, request.selected_codes)
         if sum(j.finished is None for j in _jobs.values()) >= MAX_WAITING:
             raise ApiError(429, "BUSY", "처리 중인 질문이 많습니다. 잠시 뒤 다시 시도해 주세요.")
         job = Job(job_id=uuid.uuid4().hex)
@@ -62,7 +64,8 @@ def _run(job: Job, request: TradeJobRequest, previous: dict | None, request_id: 
     job.status = "RUNNING"
     try:
         job.llm, job.fallback = llm_select.choose()
-        job.result = trade_engine.ask(request.question, job.llm, previous, request.facts, job.progress.append)
+        job.result = trade_engine.ask(request.question, job.llm, previous, request.facts, job.progress.append,
+                                      request.selected_codes)
         job.status = "DONE"
     except ApiError as error:
         job.failure = ErrorDetail(code=error.code, message=error.message)

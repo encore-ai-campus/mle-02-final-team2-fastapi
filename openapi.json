@@ -319,6 +319,72 @@
         ],
         "title": "HealthResponse"
       },
+      "TradeCodeOption": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "parent": {
+            "type": "string",
+            "title": "Parent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "parent"
+        ],
+        "title": "TradeCodeOption"
+      },
+      "TradeItemView": {
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "title": "Itemid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "status": {
+            "type": "string",
+            "title": "ASKING 이면 번호를 고르거나 사실을 더 알려 달라는 상태"
+          },
+          "decided": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "단계별로 정해진 번호"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/TradeCodeOption"
+            },
+            "type": "array",
+            "title": "고를 수 있는 6자리·10자리 번호"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itemId",
+          "name",
+          "stage",
+          "status"
+        ],
+        "title": "TradeItemView"
+      },
       "TradeJobAccepted": {
         "properties": {
           "jobId": {
@@ -348,8 +414,8 @@
           "question": {
             "type": "string",
             "maxLength": 2000,
-            "minLength": 1,
-            "title": "질문. 이어서 답할 때는 사용자의 답"
+            "title": "질문. 이어서 답할 때는 사용자의 답",
+            "default": ""
           },
           "previousJobId": {
             "anyOf": [
@@ -370,12 +436,17 @@
             "type": "array",
             "maxItems": 20,
             "title": "고른 물품 사실 문장"
+          },
+          "selectedCodes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 10,
+            "title": "물품 ID 별로 고른 번호 (previousJobId 필요)"
           }
         },
         "type": "object",
-        "required": [
-          "question"
-        ],
         "title": "TradeJobRequest"
       },
       "TradeJobView": {
@@ -495,6 +566,21 @@
             },
             "type": "array",
             "title": "Questions"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TradeItemView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "reviews": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "고른 번호의 검토 결과"
           },
           "hsCandidates": {
             "items": {
