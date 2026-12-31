@@ -1,0 +1,967 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MLE 2기 최종 2팀 FastAPI",
+    "description": "Java 서버가 중계해 호출하는 Python 서비스",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "서버 상태 확인",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/trade/jobs": {
+      "post": {
+        "tags": [
+          "trade"
+        ],
+        "summary": "질문 작업 접수",
+        "operationId": "createTradeJob",
+        "parameters": [
+          {
+            "name": "X-Member-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9_-]*$",
+              "description": "백엔드가 확인한 승인 회원 ID. OpenAI 를 쓰려면 필수",
+              "default": "",
+              "title": "X-Member-Id"
+            },
+            "description": "백엔드가 확인한 승인 회원 ID. OpenAI 를 쓰려면 필수"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeJobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_TradeJobAccepted_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/trade/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "trade"
+        ],
+        "summary": "작업 상태와 결과",
+        "operationId": "getTradeJob",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_TradeJobView_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/trade/usage": {
+      "get": {
+        "tags": [
+          "trade"
+        ],
+        "summary": "OpenAI 사용량 (관리자용)",
+        "operationId": "getOpenAIUsage",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_OpenAIUsageView_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/trade/sources": {
+      "get": {
+        "tags": [
+          "trade"
+        ],
+        "summary": "근거 자료 출처와 이용 조건",
+        "operationId": "listTradeSources",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_TradeSourceView__"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DayUsage": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "chatRequests": {
+            "type": "integer",
+            "title": "Chatrequests"
+          },
+          "embedRequests": {
+            "type": "integer",
+            "title": "Embedrequests"
+          },
+          "chatInputTokens": {
+            "type": "integer",
+            "title": "Chatinputtokens"
+          },
+          "chatOutputTokens": {
+            "type": "integer",
+            "title": "Chatoutputtokens"
+          },
+          "embedTokens": {
+            "type": "integer",
+            "title": "Embedtokens"
+          },
+          "costUsd": {
+            "type": "number",
+            "title": "예상 비용. 단가를 설정하지 않은 호출은 빠진다"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberUsage"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "chatRequests",
+          "embedRequests",
+          "chatInputTokens",
+          "chatOutputTokens",
+          "embedTokens",
+          "costUsd"
+        ],
+        "title": "DayUsage"
+      },
+      "Envelope_OpenAIUsageView_": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenAIUsageView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "title": "Envelope[OpenAIUsageView]"
+      },
+      "Envelope_TradeJobAccepted_": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradeJobAccepted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "title": "Envelope[TradeJobAccepted]"
+      },
+      "Envelope_TradeJobView_": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradeJobView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "title": "Envelope[TradeJobView]"
+      },
+      "Envelope_list_TradeSourceView__": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TradeSourceView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "title": "Envelope[list[TradeSourceView]]"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "UP",
+            "title": "상태"
+          },
+          "service": {
+            "type": "string",
+            "title": "서비스 이름"
+          },
+          "version": {
+            "type": "string",
+            "title": "버전"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "version"
+        ],
+        "title": "HealthResponse"
+      },
+      "MemberUsage": {
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "title": "Memberid"
+          },
+          "chatRequests": {
+            "type": "integer",
+            "title": "Chatrequests"
+          },
+          "inputTokens": {
+            "type": "integer",
+            "title": "Inputtokens"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "title": "Outputtokens"
+          },
+          "costUsd": {
+            "type": "number",
+            "title": "Costusd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "memberId",
+          "chatRequests",
+          "inputTokens",
+          "outputTokens",
+          "costUsd"
+        ],
+        "title": "MemberUsage"
+      },
+      "OpenAIUsageView": {
+        "properties": {
+          "chatEnabled": {
+            "type": "boolean",
+            "title": "Chatenabled"
+          },
+          "chatDailyLimit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatdailylimit"
+          },
+          "chatUserDailyLimit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatuserdailylimit"
+          },
+          "embedDailyLimit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embeddailylimit"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayUsage"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chatEnabled",
+          "chatDailyLimit",
+          "chatUserDailyLimit",
+          "embedDailyLimit",
+          "days"
+        ],
+        "title": "OpenAIUsageView"
+      },
+      "TradeCodeOption": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "parent": {
+            "type": "string",
+            "title": "Parent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "parent"
+        ],
+        "title": "TradeCodeOption"
+      },
+      "TradeItemView": {
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "title": "Itemid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "status": {
+            "type": "string",
+            "title": "ASKING 이면 번호를 고르거나 사실을 더 알려 달라는 상태"
+          },
+          "decided": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "단계별로 정해진 번호"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/TradeCodeOption"
+            },
+            "type": "array",
+            "title": "고를 수 있는 6자리·10자리 번호"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itemId",
+          "name",
+          "stage",
+          "status"
+        ],
+        "title": "TradeItemView"
+      },
+      "TradeJobAccepted": {
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "title": "Jobid"
+          },
+          "jobStatus": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "DONE",
+              "FAILED"
+            ],
+            "title": "Jobstatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobId",
+          "jobStatus"
+        ],
+        "title": "TradeJobAccepted"
+      },
+      "TradeJobRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "질문. 이어서 답할 때는 사용자의 답",
+            "default": ""
+          },
+          "previousJobId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "되묻기에 답할 때 앞 작업 ID"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "고른 물품 사실 문장"
+          },
+          "selectedCodes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 10,
+            "title": "물품 ID 별로 고른 번호 (previousJobId 필요)"
+          }
+        },
+        "type": "object",
+        "title": "TradeJobRequest"
+      },
+      "TradeJobView": {
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "title": "Jobid"
+          },
+          "jobStatus": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "DONE",
+              "FAILED"
+            ],
+            "title": "Jobstatus"
+          },
+          "progress": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Progress"
+          },
+          "llm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "답변에 쓴 LLM: local(자체 GPU 서버) 또는 openai"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "GPU 서버 대신 OpenAI 로 넘겼는지",
+            "default": false
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradeResultView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobId",
+          "jobStatus"
+        ],
+        "title": "TradeJobView"
+      },
+      "TradeResultView": {
+        "properties": {
+          "answerStatus": {
+            "type": "string",
+            "title": "Answerstatus"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badge"
+          },
+          "needsMoreFacts": {
+            "type": "boolean",
+            "title": "되묻는 중간 상태인지. 참이면 최종 답이 아니다"
+          },
+          "questions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TradeItemView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "reviews": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "고른 번호의 검토 결과"
+          },
+          "hsCandidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Hscandidates"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "근거. kind 가 tariff 면 territory, sourceAsOf, rates(세율 행) 포함"
+          },
+          "nationalCodes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Nationalcodes"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answerStatus",
+          "needsMoreFacts"
+        ],
+        "title": "TradeResultView"
+      },
+      "TradeSourceView": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "화면에 표시할 이용 조건 안내"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title"
+        ],
+        "title": "TradeSourceView"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

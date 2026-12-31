@@ -738,7 +738,7 @@ def screen_text(tree: CandidateTree) -> str:
 
 def intermediate_answer(case: ClassificationCase) -> str:
     stages: str = ", ".join(f"{item['name']}: {STAGE_LABELS[item['stage']]}" for item in case["items"])
-    return f"분류를 좁히려면 아래 질문에 답해 주세요. 지금 단계 — {stages}"
+    return f"분류를 좁히려면 아래 번호 중에서 골라 주세요. 지금 단계 — {stages}"
 
 
 # ==============================================================

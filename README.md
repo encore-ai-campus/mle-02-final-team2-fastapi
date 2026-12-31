@@ -13,7 +13,7 @@ uv run pytest -q
 ```
 
 - 주소를 바꾸려면 `.env.example` 을 `.env` 로 복사하고 `uv run --env-file .env mle-02-final-team2-fastapi` 로 실행한다.
-- 이 서버에는 인증이 없다. 인증은 Java 서버가 담당하므로 `127.0.0.1` 에서만 수신한다.
+- 회원 인증은 Java 서버가 담당한다. 이 서버는 `/internal` 요청의 내부 토큰만 확인한다. 기본 수신 주소는 `127.0.0.1` 이다.
 - 주석 규칙: [docs/COMMENT_GUIDE.md](docs/COMMENT_GUIDE.md)
 
 ## 품목분류 엔진
@@ -39,3 +39,40 @@ uv run pytest -q
 
 서버 서비스 설정 예시는 [deploy/team2-ai.service](deploy/team2-ai.service) 다.
 
+## 질문 API
+
+백엔드만 부른다. `/internal` 요청에는 `X-Internal-Token` 헤더가 있어야 하고, 토큰이 32자 미만이면 서버가 뜨지 않는다.
+
+| 요청 | 내용 |
+|---|---|
+| `POST /internal/v1/trade/jobs` | 질문 접수. `202` 와 `jobId` 를 돌려준다 |
+| `GET /internal/v1/trade/sources` | 근거 자료의 출처와 이용 조건 |
+| `GET /internal/v1/trade/jobs/{jobId}` | 상태(`QUEUED`, `RUNNING`, `DONE`, `FAILED`), 진행 단계, 결과 |
+
+- 응답은 `{requestId, status, data, error}` 틀이며 `/health` 만 감싸지 않는다.
+- 작업은 메모리에 두고 한 번에 하나씩 처리한다. 재시작하면 사라지고, 끝난 작업은 1시간 보관한다.
+- `needsMoreFacts` 가 참이면 최종 답이 아니라 되묻는 상태다. `previousJobId` 와 함께 사실을 `question` 으로 보내거나, `items[].options` 에서 고른 번호를 `selectedCodes`(물품 ID → 번호)로 보낸다.
+- 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `INVALID_SELECTION`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`, `SOURCES_UNAVAILABLE`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `OPENAI_LIMIT`, `MEMBER_REQUIRED`, `ENGINE_ERROR`.
+- 설정은 `.env.example` 참고. 임베딩은 어느 LLM 을 골라도 OpenAI 를 쓴다(유료).
+- `/internal` 은 `X-Internal-Token` 이 맞아야 한다. 없거나 틀리면 `401` 이다. 다른 서버에서 부를 때는 토큰이 평문으로 오가지 않게 HTTPS 나 사설망을 쓴다.
+
+되묻는 상태(`needsMoreFacts`)면 `items[].options` 의 번호를 `selectedCodes` 로 골라 이어 답한다. 관세율은 `evidence` 중 `kind=tariff` 의 `rates` 에 있고, 10자리를 고르면 답변 본문에도 붙는다.
+
+## OpenAI 사용량
+
+| 대상 | 상한 | 넘으면 |
+|---|---|---|
+| 자체 GPU 서버 | 없음 | - |
+| OpenAI 채팅 (옵션, 기본 끔) | 하루 전체와 회원별 (질문 수) | "오늘 사용량을 다 썼습니다" 안내. GPU 로 바꾸지 않음 |
+| OpenAI 임베딩 | 하루 전체 (호출 수, 기본 1000) | 키워드·그래프 검색만으로 답하고 안내 문구 표시 |
+
+- 채팅은 전체·회원별 상한이 둘 다 없으면 켤 수 없다(서버가 뜨지 않는다). 백엔드가 `X-Member-Id` 를 붙인 승인 회원 요청만 쓴다.
+- 날짜(한국 시간)별 집계는 `logs/openai_usage.json` 에 남아 재시작해도 유지된다. 서버 프로세스 하나를 전제로 한다.
+- 호출마다 회원 ID, 토큰 수, 예상 비용을 로그에 적는다. 안전 검사 호출은 검사 한 번을 한 줄로 적는다.
+- `GET /internal/v1/trade/usage?days=7` 로 조회한다. 관리자 확인은 백엔드가 한다.
+
+API 를 바꾸면 명세를 다시 만든다.
+
+```bash
+uv run python -c "import json,pathlib; from final_team2_fastapi.main import app; pathlib.Path('openapi.json').write_text(json.dumps(app.openapi(),ensure_ascii=False,indent=2)+chr(10),encoding='utf-8',newline=chr(10))"
+```

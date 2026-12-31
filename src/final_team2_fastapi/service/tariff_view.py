@@ -1,0 +1,64 @@
+"""관세율 근거를 응답 모양으로 바꾸고, 고른 10자리 번호의 한국 세율을 답변에 붙인다.
+
+세율은 DB 조회값(근거 문서의 rates)을 그대로 쓴다. LLM 이 만든 숫자를 쓰지 않는다.
+"""
+
+import re
+
+
+def _date(value: object) -> str | None:
+    digits = re.sub(r"\D", "", str(value or ""))[:8]
+    return f"{digits[:4]}-{digits[4:6]}-{digits[6:]}" if len(digits) == 8 else None
+
+
+def _digits(code: object) -> str:
+    return re.sub(r"\D", "", str(code or ""))
+
+
+def evidence_view(doc: dict) -> dict:
+    view = {key: doc.get(key) for key in ("id", "kind", "title", "locator")}
+    if doc.get("kind") != "tariff":
+        return view
+    return view | {
+        "territory": str(doc.get("id", "")).split(":")[1],
+        "sourceAsOf": _date(doc.get("source_as_of")),
+        "rates": [{"nationalCode": rate.get("national_code"), "nationalName": rate.get("national_name"),
+                   "rateKind": rate.get("rate_kind"), "rateKindName": rate.get("rate_kind_name"),
+                   "value": rate.get("value"), "expression": rate.get("raw"), "agreement": rate.get("agreement"),
+                   "validStart": _date(rate.get("valid_start")), "validEnd": _date(rate.get("valid_end")),
+                   "validity": rate.get("validity")} for rate in doc.get("rates") or []],
+    }
+
+
+def _section(code: str, doc: dict) -> str:
+    rows = [rate for rate in [*(doc.get("rates") or []), *(doc.get("hidden_rates") or [])]
+            if _digits(rate.get("national_code")) == code]
+    shown_code = f"{code[:4]}.{code[4:6]}-{code[6:]}"
+    head = f"### 고른 번호 {shown_code} 의 한국 수입 관세율"
+    if not rows:
+        return f"{head}\n이 번호의 세율 자료가 없어요."
+    basic: list[str] = []
+    agreements: dict[str, list[str]] = {}
+    for rate in rows:
+        value = str(rate.get("value") or rate.get("raw") or "확인 필요")
+        if rate.get("agreement"):
+            agreements.setdefault(value, []).append(str(rate["agreement"]))
+        else:
+            basic.append(f"- {rate.get('rate_kind_name') or rate.get('rate_kind') or '구분 미상'}: {value}")
+    lines = [head, *dict.fromkeys(basic)]
+    lines += [f"- 협정세율 {value}: {', '.join(dict.fromkeys(names))}" for value, names in agreements.items()]
+    lines.append(f"원천 자료 기준일 {_date(doc.get('source_as_of')) or '확인되지 않음'} (법적 시행일이 아님). "
+                 "협정세율은 원산지 기준과 증빙을 갖춘 경우에만 적용될 수 있어요.")
+    return "\n".join(lines)
+
+
+def with_rates(answer: str | None, items: list[dict], documents: list[dict]) -> str | None:
+    """번호를 10자리까지 정한 물품마다 한국 세율을 덧붙인다. 한국 관세율을 조회하지 않은 답은 그대로 둔다."""
+    tariffs = {doc.get("id"): doc for doc in documents if doc.get("kind") == "tariff"}
+    sections: list[str] = []
+    for item in items:
+        code = _digits(((item.get("selected") or {}).get("NATIONAL") or {}).get("code"))
+        doc = tariffs.get(f"TARIFF:KOR:{code[:6]}")
+        if item.get("status") == "DONE" and len(code) == 10 and doc:
+            sections.append(_section(code, doc))
+    return "\n\n".join([answer, *dict.fromkeys(sections)]) if answer and sections else answer

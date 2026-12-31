@@ -13,6 +13,8 @@ from langchain.chat_models import init_chat_model                               
 from langchain_core.language_models import BaseChatModel                                                                        # init_chat_model 이 반환하는 채팅 모델 타입
 from langchain_core.messages import HumanMessage, SystemMessage                                                                 # LLM 입력 메시지 형식
 from openai import OpenAI                                                                                                       # 모델 호출 client
+
+from final_team2_fastapi.trade.common import openai_usage
 from pydantic import BaseModel, Field                                                                                           # 구조화 출력 스키마
 
 from ..model.rule_model import drop_accessories
@@ -157,7 +159,7 @@ def create_chat_model(client: OpenAI) -> BaseChatModel:
         return create_local_chat_model([PerformanceCallback(), DetailLogCallback()])
     return init_chat_model(f"openai:{ANSWER_MODEL}", reasoning_effort="none", max_retries=0,
                            client=client.chat.completions, root_client=client,
-                           callbacks=[PerformanceCallback(), DetailLogCallback()])                                                                   # 모델 호출마다 시간·토큰을 요청 성능 기록에 남김                                                  # Controller가 만든 OpenAI 연결 객체를 재사용하는 LangChain 채팅 모델 반환
+                           callbacks=[PerformanceCallback(), DetailLogCallback(), openai_usage.OpenAIUsageCallback()])                                                                   # 모델 호출마다 시간·토큰을 요청 성능 기록에 남김                                                  # Controller가 만든 OpenAI 연결 객체를 재사용하는 LangChain 채팅 모델 반환
 
 
 # ==============================================================
