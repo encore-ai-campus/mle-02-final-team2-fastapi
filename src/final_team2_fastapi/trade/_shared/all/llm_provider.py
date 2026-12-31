@@ -6,12 +6,14 @@
 from contextvars import ContextVar                                                                  # 요청마다 다른 답변 LLM 선택
 import json                                                                                        # 채점 응답에서 잘림 여부 확인
 import os                                                                                          # HYEMI_* 환경변수 읽기
+import re                                                                                          # 필드 설명의 공백 정리
 from functools import lru_cache                                                                    # 원격 Client 를 프로세스에서 한 번만 생성
 from urllib.parse import urlparse                                                                  # 접속 주소의 호스트 확인
 
-from langchain.chat_models import init_chat_model                                                  # 원격 LLM 채팅 모델
 from langchain_core.language_models import BaseChatModel                                           # 채팅 모델 자료형
+from langchain_openai import ChatOpenAI                                                            # 원격 LLM 요청 본문을 고치는 기반 클래스
 from openai import OpenAI                                                                          # OpenAI 호환 Client
+from openai.lib._pydantic import to_strict_json_schema                                             # SDK 가 전송할 때 쓰는 스키마 변환
 
 OPENAI = "openai"                                                                                  # 설정으로 켠 경우만 (상한 필수)
 LOCAL = "local"                                                                                    # 원격 LLM
@@ -84,15 +86,90 @@ def local_client() -> OpenAI:
 
 
 # ==============================================================
+# 스키마의 description 을 "- 필드 경로: 설명" 목록으로 만듦. 설명이 없으면 빈 글
+#   원격 LLM 은 스키마를 형식 강제에만 쓰고 설명은 읽지 않아서, 프롬프트에 따로 넣어야 함
+#   게이트웨이의 schema_descriptions 와 같은 순서·문장. 직접 접속해도 같은 프롬프트가 되게 여기서 만듦
+# ==============================================================
+def describe_schema(schema: dict) -> str:
+    lines: list[str] = []                                                                          # 설명 목록
+    seen: set[str] = set()                                                                         # 펼치는 중인 $ref (재귀 정의는 한 번만)
+
+    def walk(node, path: str) -> None:
+        if not isinstance(node, dict):                                                             # true/false 스키마는 설명이 없음
+            return
+        text = node.get("description")                                                             # 이 자리의 설명
+        if isinstance(text, str) and text.strip():
+            lines.append(f"- {path or '(전체)'}: {re.sub(r'[ \t\r\n\f\v]+', ' ', text.strip())}")
+        if isinstance(ref := node.get("$ref"), str):                                               # 공용 정의는 정의를 따라감
+            parts = ref.split("/")                                                                 # "#/$defs/이름"
+            if len(parts) == 3 and parts[1] in ("$defs", "definitions") and ref not in seen:
+                seen.add(ref)
+                walk(schema.get(parts[1], {}).get(parts[2]), path)
+                seen.discard(ref)
+            return
+        for name, child in node.get("properties", {}).items():
+            walk(child, f"{path}.{name}" if path else name)
+        walk(node.get("items"), f"{path}[]")
+        for key in ("anyOf", "oneOf", "allOf"):
+            for child in node.get(key, []):
+                walk(child, path)
+
+    walk(schema, "")
+    return "\n".join(lines) + "\n" if lines else ""
+
+
+# ==============================================================
+# 필드 설명을 시스템 메시지 끝에 붙인 새 메시지 목록. 시스템 메시지가 없으면 맨 앞에 만듦
+# ==============================================================
+def with_field_descriptions(messages: list[dict], schema: dict) -> list[dict]:
+    text = describe_schema(schema)                                                                 # 필드 설명 목록
+    if not text:
+        return messages
+    text = "응답 JSON 의 필드 설명:\n" + text
+    first = messages[0] if messages else {}                                                        # 첫 메시지
+    if first.get("role") == "system" and isinstance(first.get("content"), str):
+        return [{**first, "content": f"{first['content']}\n\n{text}"}, *messages[1:]]
+    return [{"role": "system", "content": text}, *messages]
+
+
+# ==============================================================
+# 원격 LLM 채팅 모델. 구조화 출력(json_schema) 요청이면 필드 설명을 메시지에 넣어 보냄
+# ==============================================================
+class LocalChatModel(ChatOpenAI):
+
+    def _get_request_payload(self, input_, *, stop=None, **kwargs) -> dict:
+        payload = super()._get_request_payload(input_, stop=stop, **kwargs)                        # LangChain 이 만든 요청 본문
+        response_format = payload.get("response_format")                                           # 구조화 출력 지정
+        if isinstance(response_format, type):                                                      # Pydantic 타입은 전송될 스키마로 바꿔 읽음
+            schema = to_strict_json_schema(response_format)
+        elif isinstance(response_format, dict) and response_format.get("type") == "json_schema":
+            schema = response_format["json_schema"]["schema"]                                      # 응답 JSON Schema
+        else:
+            return payload
+        payload["messages"] = with_field_descriptions(payload["messages"], schema)
+        return payload
+
+
+# ==============================================================
+# 게이트웨이를 거치지 않고 같은 장비의 llama-server 에 붙는 주소인지
+# ==============================================================
+def is_direct(base_url: str) -> bool:
+    return (urlparse(base_url).hostname or "") in ("127.0.0.1", "localhost", "::1")
+
+
+# ==============================================================
 # 원격 LLM 으로 답하는 LangChain 채팅 모델
-#   structured: 구조화 출력(json_schema) 요청이면 True. 필드 설명을 프롬프트에 넣는 서버 옵션은 이때만 받음
+#   structured: 구조화 출력(json_schema) 요청이면 True
 # ==============================================================
 def create_local_chat_model(callbacks: list, structured: bool = False) -> BaseChatModel:
+    values = local_settings()                                                                      # 접속 주소·키·모델
     body: dict = {"max_tokens": LOCAL_ANSWER_TOKENS, "chat_template_kwargs": THINKING_OFF}          # OpenAI 표준 밖 요청 값
 
-    if structured:
-        body["schema_descriptions"] = True
-    client = local_client()
-    return init_chat_model(f"openai:{local_settings()['HYEMI_MODEL']}", temperature=0, max_retries=2, use_responses_api=False,
-                           client=client.chat.completions, root_client=client, extra_body=body, callbacks=callbacks,
-                           api_key=local_settings()["HYEMI_API_KEY"], base_url=local_settings()["HYEMI_BASE_URL"])
+    # Gemma 는 추론을 꺼도 추론을 먼저 써서 답이 빈 채 끝날 때가 있어 0토큰으로 막음.
+    # 게이트웨이는 스스로 넣고 모르는 값은 거절하므로 직접 접속할 때만 보냄
+    if structured and is_direct(values["HYEMI_BASE_URL"]) and "gpt-oss" not in values["HYEMI_MODEL"].lower():
+        body["thinking_budget_tokens"] = 0
+    client = local_client()                                                                        # 프로세스에서 함께 쓰는 Client
+    return LocalChatModel(model=values["HYEMI_MODEL"], temperature=0, max_retries=2, use_responses_api=False,
+                          client=client.chat.completions, root_client=client, extra_body=body, callbacks=callbacks,
+                          api_key=values["HYEMI_API_KEY"], base_url=values["HYEMI_BASE_URL"])
