@@ -42,3 +42,6 @@ logs/
 .settings/
 .pydevproject
 bin/
+
+# 실행 로그와 평가 원본 (질문 원문이 남음)
+data/
