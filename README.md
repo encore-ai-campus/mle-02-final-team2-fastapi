@@ -56,6 +56,8 @@ uv run pytest -q
 - 설정은 `.env.example` 참고. 임베딩은 어느 LLM 을 골라도 OpenAI 를 쓴다(유료).
 - `/internal` 은 `X-Internal-Token` 이 맞아야 한다. 없거나 틀리면 `401` 이다. 다른 서버에서 부를 때는 토큰이 평문으로 오가지 않게 HTTPS 나 사설망을 쓴다.
 
+되묻는 상태(`needsMoreFacts`)면 `items[].options` 의 번호를 `selectedCodes` 로 골라 이어 답한다. 관세율은 `evidence` 중 `kind=tariff` 의 `rates` 에 있고, 10자리를 고르면 답변 본문에도 붙는다.
+
 ## OpenAI 사용량
 
 | 대상 | 상한 | 넘으면 |

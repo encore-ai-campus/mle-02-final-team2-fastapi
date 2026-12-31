@@ -18,8 +18,8 @@ def view(days: int) -> OpenAIUsageView:
         embed_daily_limit=openai_usage.limit_of(openai_usage.EMBED_LIMIT),
         days=[DayUsage(date=day, chat_requests=row["chat"], embed_requests=row["embed"],
                        chat_input_tokens=row["chat_input_tokens"], chat_output_tokens=row["chat_output_tokens"],
-                       embed_tokens=row["embed_tokens"], cost_usd=round(row["cost_usd"], 6),
+                       embed_tokens=row["embed_tokens"], cost_usd=round(row["cost_usd"], 8),
                        members=[MemberUsage(member_id=key, chat_requests=item["chat"], input_tokens=item["input_tokens"],
-                                            output_tokens=item["output_tokens"], cost_usd=round(item["cost_usd"], 6))
+                                            output_tokens=item["output_tokens"], cost_usd=round(item["cost_usd"], 8))
                                 for key, item in sorted(row["members"].items())])
               for day, row in rows])

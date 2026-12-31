@@ -147,7 +147,7 @@ def record(kind: str, purpose: str, model: str | None, input_tokens: int | None,
                 kind, purpose, model or "-", member or "-", calls,
                 "unknown" if input_tokens is None else input_tokens,
                 "unknown" if output_tokens is None and kind == "chat" else output_tokens or 0,
-                "unknown" if cost is None else f"{cost:.6f}")
+                "unknown" if cost is None else f"{cost:.8f}")
     try:
         with _lock:
             data = _load()

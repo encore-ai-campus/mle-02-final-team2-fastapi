@@ -839,7 +839,7 @@
               "type": "object"
             },
             "type": "array",
-            "title": "Evidence"
+            "title": "근거. kind 가 tariff 면 territory, sourceAsOf, rates(세율 행) 포함"
           },
           "nationalCodes": {
             "items": {

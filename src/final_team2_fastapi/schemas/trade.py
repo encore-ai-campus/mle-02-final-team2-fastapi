@@ -58,7 +58,7 @@ class TradeResultView(CamelModel):
     items: list[TradeItemView] = Field(default_factory=list)
     reviews: list[dict[str, Any]] = Field(default_factory=list, title="고른 번호의 검토 결과")
     hs_candidates: list[dict[str, Any]] = Field(default_factory=list)
-    evidence: list[dict[str, Any]] = Field(default_factory=list)
+    evidence: list[dict[str, Any]] = Field(default_factory=list, title="근거. kind 가 tariff 면 territory, sourceAsOf, rates(세율 행) 포함")
     national_codes: list[dict[str, Any]] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)
     notices: list[str] = Field(default_factory=list)

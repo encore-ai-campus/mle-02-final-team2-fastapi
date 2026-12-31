@@ -9,6 +9,7 @@ from pydantic.alias_generators import to_camel
 
 from final_team2_fastapi.schemas.trade import TradeCodeOption, TradeItemView, TradeResultView
 from final_team2_fastapi.service.api_error import ApiError
+from final_team2_fastapi.service import tariff_view
 
 ENGINES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
 
@@ -95,11 +96,14 @@ def to_view(result: dict) -> TradeResultView:
         options=_options(case, item["item_id"])) for item in case.get("items") or []]
     asking = any(item.status == "ASKING" for item in items)
     reviews = (case.get("tree") or {}).get("review") or []
-    evidence = [{"id": doc.get("id"), "kind": doc.get("kind"), "title": doc.get("title"), "locator": doc.get("locator")}
-                for doc in result.get("documents") or []]
+    documents = result.get("documents") or []
+    answer = result.get("answer")
+    if result.get("status") == "ANSWERED":
+        answer = tariff_view.with_rates(answer, case.get("items") or [], documents)
+    evidence = [tariff_view.evidence_view(doc) for doc in documents]
     return TradeResultView(
         answer_status=result.get("status") or "SEARCH_ONLY",
-        answer=result.get("answer"),
+        answer=answer,
         reason=result.get("withheld_reason") or result.get("blocked_reason"),
         badge=result.get("badge"),
         needs_more_facts=result.get("status") == "ANSWERED" and (asking or bool(questions)),
