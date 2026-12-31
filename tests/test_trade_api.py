@@ -86,6 +86,18 @@ def test_errors_hide_details(client, monkeypatch):
     assert invalid.status_code == 422 and invalid.json()["error"]["code"] == "INVALID_REQUEST"
 
 
+def test_sources(client, monkeypatch):
+    monkeypatch.setattr(trade_engine, "sources", lambda: [{"key": "k", "title": "t", "provider": None, "url": None, "notice": "n"}])
+    response = client.get("/internal/v1/trade/sources", headers=HEADERS)
+    assert response.json()["data"][0]["notice"] == "n"
+
+    def broken():
+        raise RuntimeError("db")
+
+    monkeypatch.setattr(trade_engine, "sources", broken)
+    assert client.get("/internal/v1/trade/sources", headers=HEADERS).json()["error"]["code"] == "SOURCES_UNAVAILABLE"
+
+
 def test_llm_choice(monkeypatch):
     for name in ("TRADE_LLM_PROVIDER", "TRADE_LLM_FALLBACK_OPENAI", "TRADE_OPENAI_DAILY_LIMIT"):
         monkeypatch.delenv(name, raising=False)

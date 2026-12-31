@@ -46,12 +46,13 @@ uv run pytest -q
 | 요청 | 내용 |
 |---|---|
 | `POST /internal/v1/trade/jobs` | 질문 접수. `202` 와 `jobId` 를 돌려준다 |
+| `GET /internal/v1/trade/sources` | 근거 자료의 출처와 이용 조건 |
 | `GET /internal/v1/trade/jobs/{jobId}` | 상태(`QUEUED`, `RUNNING`, `DONE`, `FAILED`), 진행 단계, 결과 |
 
 - 응답은 `{requestId, status, data, error}` 틀이며 `/health` 만 감싸지 않는다.
 - 작업은 메모리에 두고 한 번에 하나씩 처리한다. 재시작하면 사라지고, 끝난 작업은 1시간 보관한다.
 - `needsMoreFacts` 가 참이면 최종 답이 아니라 되묻는 상태다. 답은 `previousJobId` 와 함께 다시 보낸다.
-- 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `OPENAI_LIMIT`, `ENGINE_ERROR`.
+- 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`, `SOURCES_UNAVAILABLE`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `OPENAI_LIMIT`, `ENGINE_ERROR`.
 - 설정은 `.env.example` 참고. 임베딩은 어느 LLM 을 골라도 OpenAI 를 쓴다(유료).
 - OpenAI 하루 상한은 작업 수 기준이며, 서버를 재시작하면 다시 센다.
 

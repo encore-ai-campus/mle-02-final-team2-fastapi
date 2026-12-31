@@ -109,6 +109,27 @@
           }
         }
       }
+    },
+    "/internal/v1/trade/sources": {
+      "get": {
+        "tags": [
+          "trade"
+        ],
+        "summary": "근거 자료 출처와 이용 조건",
+        "operationId": "listTradeSources",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_TradeSourceView__"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -196,6 +217,52 @@
           "status"
         ],
         "title": "Envelope[TradeJobView]"
+      },
+      "Envelope_list_TradeSourceView__": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TradeSourceView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "title": "Envelope[list[TradeSourceView]]"
       },
       "ErrorDetail": {
         "properties": {
@@ -474,6 +541,57 @@
           "needsMoreFacts"
         ],
         "title": "TradeResultView"
+      },
+      "TradeSourceView": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "화면에 표시할 이용 조건 안내"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title"
+        ],
+        "title": "TradeSourceView"
       },
       "ValidationError": {
         "properties": {

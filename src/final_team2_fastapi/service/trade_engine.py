@@ -31,6 +31,12 @@ def warm_up() -> None:
         controller.warm_up()
 
 
+def sources() -> list[dict]:
+    """근거 자료의 출처와 이용 조건. DB 만 읽고 LLM·임베딩은 부르지 않는다."""
+    module = importlib.import_module(f"final_team2_fastapi.trade.engines.{engine_name()}.repository.trade_repository")
+    return [{"key": key, **info} for key, info in module.TradeRepository().sources.items()]
+
+
 def ask(question: str, llm: str, previous: dict | None, facts: list[str], progress) -> dict:
     """previous: 앞 작업의 엔진 결과. 있으면 question 은 되묻기에 대한 답이다."""
     controller, name = _controller()

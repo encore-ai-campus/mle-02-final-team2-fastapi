@@ -11,6 +11,14 @@ class TradeJobRequest(CamelModel):
     facts: list[str] = Field(default_factory=list, max_length=20, title="고른 물품 사실 문장")
 
 
+class TradeSourceView(CamelModel):
+    key: str
+    title: str
+    provider: str | None = None
+    url: str | None = None
+    notice: str | None = Field(default=None, title="화면에 표시할 이용 조건 안내")
+
+
 class TradeJobAccepted(CamelModel):
     job_id: str
     job_status: Literal["QUEUED", "RUNNING", "DONE", "FAILED"]
