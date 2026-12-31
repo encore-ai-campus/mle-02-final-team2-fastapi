@@ -92,3 +92,17 @@ def test_cypher_takes_the_index_as_parameter(engine):
 
     assert "queryNodes('" not in cypher
     assert cypher.count("queryNodes($vector_index,") == code.count('"vector_index": embedding.spec().graph_index')
+
+
+def test_local_chat_model_needs_no_openai_key(monkeypatch):
+    import final_team2_fastapi.trade.engines.simple_project_graph  # noqa: F401  공용 모듈 경로 등록
+    from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(llm_provider, "local_settings",
+                        lambda: {"HYEMI_API_KEY": "k", "HYEMI_BASE_URL": "http://127.0.0.1:1/v1", "HYEMI_MODEL": "m"})
+    llm_provider.local_client.cache_clear()
+    try:
+        assert llm_provider.create_local_chat_model([]) is not None
+    finally:
+        llm_provider.local_client.cache_clear()
