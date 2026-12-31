@@ -19,6 +19,7 @@ from final_team2_fastapi.trade.engines.simple_project_graph.llm_provider import 
 
 logger = logging.getLogger(__name__)
 
+GPU_CHECK_TIMEOUT = 10                    # 상태 확인 한 번의 제한 시간(초). 첫 연결은 3초를 넘기도 한다
 RETRY_WAITS = (1, 3)                      # 상태 확인 재시도 간격(초)
 _used: dict[date, int] = {}               # 오늘 OpenAI 로 처리한 작업 수 (재시작하면 다시 센다)
 _lock = threading.Lock()
@@ -33,7 +34,7 @@ def gpu_available(sleep=time.sleep) -> bool:
         values = local_settings()
     except ValueError:
         return False
-    client = OpenAI(api_key=values["HYEMI_API_KEY"], base_url=values["HYEMI_BASE_URL"], timeout=3, max_retries=0)
+    client = OpenAI(api_key=values["HYEMI_API_KEY"], base_url=values["HYEMI_BASE_URL"], timeout=GPU_CHECK_TIMEOUT, max_retries=0)
     for wait in (*RETRY_WAITS, None):
         try:
             client.models.list()
