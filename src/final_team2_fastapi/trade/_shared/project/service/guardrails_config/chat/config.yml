@@ -5,14 +5,14 @@
 models:
   - type: main
     engine: openai
-    model: gpt-6-luna
+    model: local-model  # 실행할 때 HYEMI_MODEL 로 바꿈
     parameters:
       reasoning_effort: none
       max_retries: 0
       timeout: 30
   - type: topic_control
     engine: openai
-    model: gpt-6-luna
+    model: local-model  # 실행할 때 HYEMI_MODEL 로 바꿈
     parameters:
       reasoning_effort: none
       max_retries: 0

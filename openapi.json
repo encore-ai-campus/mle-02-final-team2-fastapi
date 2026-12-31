@@ -481,12 +481,7 @@
                 "type": "null"
               }
             ],
-            "title": "답변에 쓴 LLM: local 또는 openai"
-          },
-          "fallback": {
-            "type": "boolean",
-            "title": "GPU 서버 대신 OpenAI 로 넘겼는지",
-            "default": false
+            "title": "답변에 쓴 LLM: local(자체 GPU 서버)"
           },
           "result": {
             "anyOf": [

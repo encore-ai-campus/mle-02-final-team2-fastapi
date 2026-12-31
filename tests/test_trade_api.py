@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from final_team2_fastapi.main import app
 from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs
 from final_team2_fastapi.service.api_error import ApiError
+from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider
 
 TOKEN = "test-token-" + "x" * 32
 HEADERS = {"X-Internal-Token": TOKEN}
@@ -19,7 +20,7 @@ JOBS = "/internal/v1/trade/jobs"
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("TRADE_INTERNAL_TOKEN", TOKEN)
-    monkeypatch.setattr(llm_select, "choose", lambda: ("local", False))
+    monkeypatch.setattr(llm_select, "choose", lambda: "local")
     trade_jobs._jobs.clear()
     return TestClient(app)
 
@@ -109,26 +110,34 @@ def test_sources(client, monkeypatch):
 
 
 def test_llm_choice(monkeypatch):
-    for name in ("TRADE_LLM_PROVIDER", "TRADE_LLM_FALLBACK_OPENAI", "TRADE_OPENAI_DAILY_LIMIT"):
-        monkeypatch.delenv(name, raising=False)
-    llm_select._used.clear()
     monkeypatch.setattr(llm_select, "gpu_available", lambda: True)
-    assert llm_select.choose() == ("local", False)
+    assert llm_select.choose() == "local"
 
     monkeypatch.setattr(llm_select, "gpu_available", lambda: False)
-    with pytest.raises(ApiError) as off:          # 기본값은 넘기지 않음
+    monkeypatch.setenv("TRADE_LLM_PROVIDER", "openai")          # 예전 설정을 넣어도 넘기지 않는다
+    monkeypatch.setenv("TRADE_LLM_FALLBACK_OPENAI", "true")
+    monkeypatch.setenv("TRADE_OPENAI_DAILY_LIMIT", "10")
+    with pytest.raises(ApiError) as off:
         llm_select.choose()
     assert off.value.code == "LLM_UNAVAILABLE"
 
-    monkeypatch.setenv("TRADE_LLM_FALLBACK_OPENAI", "true")
-    with pytest.raises(ApiError) as no_limit:     # 상한 없이는 유료 호출 안 함
-        llm_select.choose()
-    assert no_limit.value.code == "OPENAI_LIMIT"
 
-    monkeypatch.setenv("TRADE_OPENAI_DAILY_LIMIT", "1")
-    assert llm_select.choose() == ("openai", True)
-    with pytest.raises(ApiError):
-        llm_select.choose()
+@pytest.mark.parametrize("url", ["https://api.openai.com/v1", "https://API.OpenAI.com./v1", "https://x.openai.azure.com", "api.openai.com/v1"])
+def test_answer_server_cannot_be_openai(monkeypatch, url):
+    monkeypatch.setenv("HYEMI_API_KEY", "test")
+    monkeypatch.setenv("HYEMI_MODEL", "test")
+    monkeypatch.setenv("HYEMI_BASE_URL", url)
+    with pytest.raises(ValueError):
+        llm_provider.local_settings()
+    assert llm_select.gpu_available() is False
+
+
+def test_no_openai_chat_in_source():
+    src = Path(__file__).parents[1] / "src"
+    found = [f"{path.name}: {word}" for path in [*src.rglob("*.py"), *src.rglob("*.yml")]
+             for word in ("gpt-", "ANSWER_MODEL", "FALLBACK_OPENAI", "TRADE_LLM_PROVIDER")
+             if word in path.read_text(encoding="utf-8")]
+    assert not found
 
 
 def test_openapi_file_is_current():

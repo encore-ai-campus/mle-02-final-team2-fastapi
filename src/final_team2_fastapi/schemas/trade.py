@@ -66,7 +66,6 @@ class TradeResultView(CamelModel):
 
 class TradeJobView(TradeJobAccepted):
     progress: list[str] = Field(default_factory=list)
-    llm: str | None = Field(default=None, title="답변에 쓴 LLM: local 또는 openai")
-    fallback: bool = Field(default=False, title="GPU 서버 대신 OpenAI 로 넘겼는지")
+    llm: str | None = Field(default=None, title="답변에 쓴 LLM: local(자체 GPU 서버)")
     result: TradeResultView | None = None
     failure: ErrorDetail | None = None

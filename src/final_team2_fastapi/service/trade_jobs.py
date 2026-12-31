@@ -28,7 +28,6 @@ class Job:
     status: str = "QUEUED"
     progress: list[str] = field(default_factory=list)
     llm: str | None = None
-    fallback: bool = False
     result: dict | None = None
     failure: ErrorDetail | None = None
     finished: float | None = None
@@ -63,7 +62,7 @@ def submit(request: TradeJobRequest, request_id: str) -> Job:
 def _run(job: Job, request: TradeJobRequest, previous: dict | None, request_id: str) -> None:
     job.status = "RUNNING"
     try:
-        job.llm, job.fallback = llm_select.choose()
+        job.llm = llm_select.choose()
         job.result = trade_engine.ask(request.question, job.llm, previous, request.facts, job.progress.append,
                                       request.selected_codes)
         job.status = "DONE"
@@ -103,6 +102,5 @@ def get(job_id: str) -> Job:
 
 
 def view(job: Job) -> TradeJobView:
-    return TradeJobView(job_id=job.job_id, job_status=job.status, progress=list(job.progress), llm=job.llm,
-                        fallback=job.fallback, failure=job.failure,
+    return TradeJobView(job_id=job.job_id, job_status=job.status, progress=list(job.progress), llm=job.llm, failure=job.failure,
                         result=trade_engine.to_view(job.result) if job.result else None)
