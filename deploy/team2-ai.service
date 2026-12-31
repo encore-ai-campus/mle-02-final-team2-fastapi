@@ -1,0 +1,28 @@
+# FastAPI 서비스 (백엔드와 같은 서버에 올릴 때). 비밀 값은 EnvironmentFile 에만 둔다.
+# 메모리가 모자라면 이 서비스가 먼저 종료되도록 OOMScoreAdjust 를 높게 둔다.
+# MemoryMax 는 폭주를 막는 상한이다. 검색 색인을 올린 엔진이 약 550MB 라서 그보다 낮추면 시작하지 못한다.
+[Unit]
+Description=team2 AI server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=team2-ai
+Group=team2-ai
+WorkingDirectory=/opt/team2-ai
+EnvironmentFile=/etc/team2-ai/env
+Environment=APP_HOST=127.0.0.1 APP_PORT=8000 TRADE_KIWI_PROFILE=lite
+ExecStart=/opt/team2-ai/.venv/bin/mle-02-final-team2-fastapi
+Restart=on-failure
+RestartSec=10
+OOMScoreAdjust=800
+MemoryHigh=650M
+MemoryMax=750M
+MemorySwapMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -23,6 +23,7 @@ from openai import OpenAI                                                       
 from pydantic import BaseModel, Field                                                                                     # HS 후보 선택 응답 필드를 정의하는 스키마
 from rank_bm25 import BM25Okapi                                                                                           # 메모리 BM25
 
+from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
 from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)                          # OpenAI 모델과 검색 폭·근거 상한·RRF 상수
 from ..performance import add_embedding                                                                                   # 임베딩 호출 시간·토큰 누적
@@ -178,7 +179,7 @@ class Corpus:
                                                                                                                           # 정책을 통과한 청크와 품명 행으로 ID 인덱스 및 두 BM25 색인을 만듦
                                                                                                                           # ==============================================================
     def __init__(self, chunks: list[ChunkRow], headings: list[HsHeadingRow]) -> None:
-        self.kiwi = Kiwi()                                                                                                # 청크·품명 색인과 질의에 공통으로 적용할 형태소 분석기
+        self.kiwi = create_kiwi()                                                                                                # 청크·품명 색인과 질의에 공통으로 적용할 형태소 분석기
         self.chunks = chunks                                                                                              # 정책을 통과한 Oracle 청크 행을 검색 순서 그대로 보관
         self.by_id = {chunk["chunk_id"]: chunk for chunk in chunks}                                                       # RRF 결과 ID로 코퍼스의 청크 행을 찾는 사전
         self.chunk_index = self.build([f"{chunk['unit_locator'] or ''} {chunk['chunk_body']}" for chunk in chunks])       # 규정 위치와 본문을 합쳐 청크별 BM25 문서를 구성
