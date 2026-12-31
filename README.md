@@ -13,7 +13,7 @@ uv run pytest -q
 ```
 
 - 주소를 바꾸려면 `.env.example` 을 `.env` 로 복사하고 `uv run --env-file .env mle-02-final-team2-fastapi` 로 실행한다.
-- 이 서버에는 인증이 없다. 인증은 Java 서버가 담당하므로 `127.0.0.1` 에서만 수신한다.
+- 회원 인증은 Java 서버가 담당한다. 이 서버는 `/internal` 요청의 내부 토큰만 확인한다. 기본 수신 주소는 `127.0.0.1` 이다.
 - 주석 규칙: [docs/COMMENT_GUIDE.md](docs/COMMENT_GUIDE.md)
 
 ## 품목분류 엔진
@@ -52,9 +52,9 @@ uv run pytest -q
 - 응답은 `{requestId, status, data, error}` 틀이며 `/health` 만 감싸지 않는다.
 - 작업은 메모리에 두고 한 번에 하나씩 처리한다. 재시작하면 사라지고, 끝난 작업은 1시간 보관한다.
 - `needsMoreFacts` 가 참이면 최종 답이 아니라 되묻는 상태다. `previousJobId` 와 함께 사실을 `question` 으로 보내거나, `items[].options` 에서 고른 번호를 `selectedCodes`(물품 ID → 번호)로 보낸다.
-- 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `INVALID_SELECTION`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`, `SOURCES_UNAVAILABLE`, `FORBIDDEN`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `OPENAI_LIMIT`, `MEMBER_REQUIRED`, `ENGINE_ERROR`.
+- 오류 코드: `UNAUTHORIZED`, `INVALID_REQUEST`, `BUSY`, `INVALID_SELECTION`, `JOB_NOT_FOUND`, `PREVIOUS_JOB_NOT_FOUND`, `SOURCES_UNAVAILABLE`. 작업 실패는 `failure.code` 로 `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_BUSY`, `OPENAI_LIMIT`, `MEMBER_REQUIRED`, `ENGINE_ERROR`.
 - 설정은 `.env.example` 참고. 임베딩은 어느 LLM 을 골라도 OpenAI 를 쓴다(유료).
-- `/internal` 은 같은 서버에서만 부를 수 있다. 내부 토큰이 맞아도 다른 주소에서 온 요청은 `403` 이다.
+- `/internal` 은 `X-Internal-Token` 이 맞아야 한다. 없거나 틀리면 `401` 이다. 다른 서버에서 부를 때는 토큰이 평문으로 오가지 않게 HTTPS 나 사설망을 쓴다.
 
 ## OpenAI 사용량
 

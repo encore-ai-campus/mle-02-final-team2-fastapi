@@ -17,7 +17,7 @@ MLE 2기 최종 프로젝트 2팀의 웹 서비스다. 주제별 기능은 아�
 - Python 3.12, uv, FastAPI, Uvicorn, pytest.
 - `uv sync --locked`, `uv run mle-02-final-team2-fastapi` → `http://127.0.0.1:8000/health`, `uv run pytest -q`
 - 구조는 `router`(HTTP) → `service`(업무), 요청·응답은 `schemas`.
-- 이 서버에는 인증이 없다. `127.0.0.1` 에서만 수신하고 외부에 직접 노출하지 않는다.
+- 회원 인증은 하지 않는다. `/internal` 은 내부 토큰으로만 막는다. 다른 서버에서 부를 때는 HTTPS 나 사설망을 쓴다.
 
 ## 배포 구조 (2026-12-31 확인)
 

@@ -39,6 +39,4 @@ def run() -> None:
         raise SystemExit("TRADE_INTERNAL_TOKEN 을 32자 이상으로 설정하세요.")
     host = os.getenv("APP_HOST", "127.0.0.1")                                   # 수신 주소
     port = int(os.getenv("APP_PORT", "8000"))                                   # 수신 포트
-    if host not in ("127.0.0.1", "localhost", "::1"):                           # 외부에 직접 열지 않는다
-        raise SystemExit("APP_HOST 는 127.0.0.1 이어야 합니다.")
     uvicorn.run(app, host=host, port=port)                                      # 서버 실행

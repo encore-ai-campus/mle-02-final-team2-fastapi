@@ -67,7 +67,7 @@ def test_fallback_counts_only_when_gpu_is_off(monkeypatch):
     assert code_of("M1") == "OPENAI_LIMIT"
 
 
-def test_usage_is_kept_in_file_and_shown_to_backend_only(monkeypatch, usage_file):
+def test_usage_is_kept_in_file_and_shown_with_token_only(monkeypatch, usage_file):
     enable(monkeypatch)
     monkeypatch.setenv("TRADE_INTERNAL_TOKEN", TOKEN)
     monkeypatch.setenv("TRADE_OPENAI_CHAT_INPUT_USD_PER_1M", "1")
@@ -85,8 +85,10 @@ def test_usage_is_kept_in_file_and_shown_to_backend_only(monkeypatch, usage_file
     day = data["days"][0]
     assert (day["chatRequests"], day["costUsd"], day["members"][0]["memberId"]) == (1, 2.0, "M1")
 
-    outside = TestClient(app, client=("203.0.113.5", 50000))
-    assert outside.get(url, headers={"X-Internal-Token": TOKEN}).status_code == 403
+    other_server = TestClient(app, client=("203.0.113.5", 50000))
+    assert other_server.get(url, headers={"X-Internal-Token": TOKEN}).status_code == 200
+    assert other_server.get(url).status_code == 401
+    assert other_server.get(url, headers={"X-Internal-Token": TOKEN + "x"}).status_code == 401
 
 
 def test_broken_usage_file_blocks_openai(monkeypatch, usage_file):
