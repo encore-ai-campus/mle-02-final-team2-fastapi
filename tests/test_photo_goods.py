@@ -2,6 +2,7 @@
 
 from final_team2_fastapi.service import photo_reader, trade_engine
 from final_team2_fastapi.trade.engines.simple_project_graph.service import question_analysis_service as analysis
+from final_team2_fastapi.trade.engines.simple_project_graph.service import trade_candidate_tree_service as tree
 from final_team2_fastapi.trade.engines.simple_project_graph.service import trade_search_service as search
 
 MILK = "품명: 영양증진용 우유\n재질·원재료: 우유, 탈지분유, 유당, 카제인 나트륨, 식용유\n용도: 영양증진"
@@ -55,3 +56,13 @@ def test_infant_code_needs_infant_in_question():
     assert not search.allowed_for("190110", MILK)
     assert search.allowed_for("190110", "아기에게 먹이는 조제분유예요")
     assert search.allowed_for("190190", MILK)
+
+
+# ==============================================================
+# 밀크 물품은 액상·가루에 맞는 호가 빠지지 않는지
+# ==============================================================
+def test_milk_headings_are_filled():
+    assert tree.milk_headings("영양증진용 우유", MILK, ["0402", "2106"]) == ["0401", "1901", "2202"]
+    assert tree.milk_headings("영양증진용 우유", MILK + "\n형태: 가루", ["0402"]) == ["1901", "2106"]
+    assert tree.milk_headings("우유 거품기", "우유 거품기", ["8509"]) == []
+    assert tree.milk_headings("무선 이어폰", "무선 이어폰", ["0402"]) == []

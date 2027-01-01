@@ -175,6 +175,26 @@ CASE_HEADINGS = 5
 
 
 # ==============================================================
+# 밀크 물품에서 함께 비교해야 하는 호. 모델이 호를 몇 개만 고를 때 서로 밀어내서 코드로 채움
+#   0402 농축·가루, 1901·2106 성분을 대체했거나 다른 원료를 섞은 조제품(제4류 주 제5호 다목)
+#   가루라고 적혀 있지 않으면 0401 농축하지 않은 밀크, 2202 바로 마시는 밀크 음료도 넣음
+# ==============================================================
+MILK_GOODS = re.compile(r"우유|밀크")
+MILK_HEADINGS = ("0401", "0402", "0403", "0404")
+POWDER_WORDS = re.compile(r"가루|분말|분유|파우더")
+SOLID_FORM = re.compile(r"(?:형태|제형|성상)\s*[:은는]?\s*[^\n]*(?:가루|분말|파우더)")
+
+
+def milk_headings(goods: str, question: str, picked: list[str]) -> list[str]:
+    """모델이 낙농 호를 고른 밀크 물품에서 빠진 호. 해당하지 않으면 빈 목록."""
+    if not MILK_GOODS.search(goods) or not set(picked) & set(MILK_HEADINGS):
+        return []
+    powder: bool = bool(POWDER_WORDS.search(goods) or SOLID_FORM.search(question))
+    wanted = ("0402", "1901", "2106") if powder else ("0401", "0402", "1901", "2106", "2202")
+    return [code for code in wanted if code not in picked]
+
+
+# ==============================================================
 # 비슷한 분류 사례의 품목번호별 품명 수집
 # ==============================================================
 def similar_cases(search, query: str) -> dict[str, str]:
@@ -329,7 +349,9 @@ class TreeRuleNavigator(RuleNavigator):
 
             if (code := digits(row.heading)[:4]) in names:
                 rows.setdefault((code, row.component.strip()), WideHeading(heading=code, component=row.component.strip()))
-        self.wide = list(rows.values())[:WIDE_HEADINGS]
+        added: list[str] = milk_headings(analysis.goods, question, [row.heading for row in rows.values()])
+        component: str = (analysis.components or [analysis.goods])[0]
+        self.wide = [*list(rows.values())[:WIDE_HEADINGS - len(added)], *(WideHeading(heading=code, component=component) for code in added)]
         chapters: list[str] = list(dict.fromkeys(row.heading[:2] for row in self.wide)) or list(reasons)[:RULE_MAX_CHAPTERS]
         return [chapter_row(code, reasons.get(code, "품명과 결정 사례 검색으로 찾은 류입니다."), "kept") for code in chapters], ""
 
