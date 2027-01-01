@@ -39,6 +39,7 @@ SECOND_MIN_SECONDS = 3                                                          
 SURE = 0.6                                                                                                            # 값 안의 가장 낮은 토큰 확률이 이보다 작으면 추정 (시험 사진: 틀린 값 0.55 이하, 맞은 값 0.63 이상)
 MAX_VALUE = 300                                                                                                       # 항목 하나의 글자 수 상한
 NAMES = ("productName", "material", "use", "spec", "model")                                                           # 항목 순서
+LOGO = "logoName"                                                                                                     # 로고 글씨. 표시사항의 품명이 없을 때만 품명으로 씀 (추정)
 
 _slot = threading.Semaphore(1)                                                                                        # VRAM 여유가 작아 사진은 한 장씩 처리
 _no_logprobs: set[str] = set()                                                                                        # 토큰 확률을 거절한 서버 주소
@@ -48,8 +49,10 @@ PROMPT = """사진 한 장을 보고 수입 물품의 품목분류에 쓸 정보
 - DOCUMENT: 설명서·라벨·포장 표시처럼 물품을 설명하는 글자가 있는 사진
 - OBJECT: 글자 설명 없이 물품 자체를 찍은 사진
 - UNREADABLE: 흐리거나 물품을 알 수 없는 사진
-그다음 fields 를 채웁니다. name 은 productName(품명), material(재질·원재료), use(용도), spec(규격·용량), model(모델명) 입니다.
+그다음 fields 를 채웁니다. name 은 productName(품명), logoName(로고 글씨), material(재질·원재료), use(용도), spec(규격·용량), model(모델명) 입니다.
 - 사진에 적힌 글자를 그대로 옮긴 값은 basis 를 READ, 생김새 등으로 짐작한 값은 GUESS 로 합니다.
+- productName 은 포장 뒷면 표시사항의 '제품명' 줄이나 설명서에 적힌 품명을 옮깁니다. 앞면의 큰 로고·상표 글씨는 logoName 에 따로 적습니다.
+- 원재료는 적힌 순서와 괄호를 그대로 옮깁니다.
 - 알 수 없는 항목은 넣지 않습니다. 글자를 지어내지 않습니다.
 - 값은 한국어로 짧게 씁니다. 외국어 품명은 원문을 괄호에 함께 적습니다.
 - 읽히지 않는 글자는 짐작해서 채우지 않습니다.
@@ -61,9 +64,9 @@ SCHEMA = {                                                                      
     "type": "object",
     "properties": {
         "photoKind": {"type": "string", "enum": ["DOCUMENT", "OBJECT", "UNREADABLE"]},
-        "fields": {"type": "array", "maxItems": 5, "items": {
+        "fields": {"type": "array", "maxItems": 6, "items": {
             "type": "object",
-            "properties": {"name": {"type": "string", "enum": list(NAMES)}, "value": {"type": "string"},
+            "properties": {"name": {"type": "string", "enum": [*NAMES, LOGO]}, "value": {"type": "string"},
                            "basis": {"type": "string", "enum": ["READ", "GUESS"]}},
             "required": ["name", "value", "basis"]}},
     },
@@ -152,6 +155,25 @@ def ask_model(images: list[bytes], seconds: float = CALL_SECONDS) -> tuple[str, 
 
 
 # ==============================================================
+# 쉼표로 나열한 원재료에서 같은 것이 거듭되면 하나로 합침 (자세한 쪽을 남김).
+# 괄호 안은 나누지 않음: 복합 원료 안팎에 같은 원료가 실제로 따로 적히기 때문
+# ==============================================================
+def merge_repeats(value: str) -> str:
+    items, depth, start = [], 0, 0
+    for index, letter in enumerate(value):
+        depth += (letter in "([") - (letter in ")]")
+        if letter == "," and depth <= 0:
+            items.append(value[start:index])
+            start = index + 1
+    kept: dict[str, str] = {}
+    for item in (part.strip() for part in [*items, value[start:]]):
+        key = re.sub(r"\s+", "", re.split(r"[(\[]", item)[0]) or item
+        if item and len("".join(item.split())) > len("".join(kept.get(key, "").split())):
+            kept[key] = item
+    return ", ".join(kept.values())
+
+
+# ==============================================================
 # 모델의 JSON 글을 응답 모델로 정리. 형식이 틀리면 ValueError 등
 # ==============================================================
 def parse(text: str) -> TradePhotoView:
@@ -160,9 +182,15 @@ def parse(text: str) -> TradePhotoView:
     fields: dict[str, PhotoField] = {}
     for row in found["fields"] if kind != "UNREADABLE" else []:
         value = " ".join(str(row["value"]).split())[:MAX_VALUE]
-        if row["name"] in NAMES and value:
+        if row["name"] == "material":
+            value = merge_repeats(value)
+        if row["name"] in (*NAMES, LOGO) and value:
             basis = "GUESS" if kind == "OBJECT" else row["basis"]                                                     # 글자 없는 사진의 값은 모두 추정
-            fields.setdefault(row["name"], PhotoField(name=row["name"], value=value, basis=basis))
+            name = "productName" if row["name"] == LOGO else row["name"]
+            fields.setdefault(row["name"], PhotoField(name=name, value=value, basis=basis))
+    logo = fields.pop(LOGO, None)
+    if logo and "productName" not in fields:  #: 표시사항에 품명이 없을 때만 로고를 쓰고, 로고는 확실한 품명이 아니므로 추정
+        fields["productName"] = PhotoField(name="productName", value=logo.value, basis="GUESS")
     if not fields:
         kind = "UNREADABLE"
     return TradePhotoView(photo_kind=kind, fields=[fields[name] for name in NAMES if name in fields])
