@@ -48,7 +48,7 @@ def fake_result(question, llm, previous, facts, progress, selected=None):
             "classification": {"questions": [] if previous else [{"id": "q1", "yes_fact": "네"}],
                                "items": [{"item_id": "I1", "name": "이어폰", "stage": "NATIONAL",
                                           "status": "DONE" if previous else "ASKING"}],
-                               "tree": {"nodes": [{"code": "8518", "parent": "85", "component": "I1"},
+                               "tree": {"nodes": [{"code": "8518", "parent": "85", "component": "I1", "name": "헤드폰"},
                                                   {"code": "851830", "parent": "8518", "component": "I1", "name": "이어폰"}]}},
             "documents": [{"id": "d1", "kind": "case", "title": "제목", "text": "본문", "locator": "p1"}],
             "national_codes": {"851830": [{"code": "8518300000", "name": "이어폰"}]}}

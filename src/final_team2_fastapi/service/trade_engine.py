@@ -99,6 +99,29 @@ def ask(question: str, llm: str, previous: dict | None, facts: list[str], progre
 
 
 # ==============================================================
+# 후보 트리를 화면용 계층(류 → 호 → 소호 → 10자리)으로 변환. 트리가 없으면 None
+# ==============================================================
+def _tree(case: dict) -> dict | None:
+    tree = case.get("tree")                                                                                       # 엔진이 만든 후보 트리
+    if not tree or not tree.get("nodes"):                                                                         # 트리를 만들지 않은 답변
+        return None
+    base = f"final_team2_fastapi.trade.engines.{engine_name()}"                                                   # 설정한 엔진의 모듈 경로
+    builder = importlib.import_module(f"{base}.service.trade_candidate_tree_service")                             # 화면용 트리 생성
+    chapters = importlib.import_module(f"{base}.model.hs_chapter_model").CHAPTER_NAMES                            # {류 2자리: 류 이름}
+    view = builder.hierarchy(case, {"questions": []} | tree, tree.get("selected") or {})                                              # 물품별 호 아래 계층
+    for item in view["items"]:                                                                                    # 호를 류 아래로 묶음
+        grouped: dict[str, dict] = {}                                                                             # 류 번호 -> 류 노드 (호 순서 유지)
+        for node in item["nodes"]:
+            chapter = node["key"][:2]                                                                             # 호 앞 2자리가 류
+            if chapter not in grouped:                                                                            # 처음 나온 류
+                grouped[chapter] = {"key": f"chapter:{chapter}", "code": f"제{int(chapter)}류",
+                                    "label": chapters.get(chapter, ""), "pick": "", "hints": [], "children": []}
+            grouped[chapter]["children"].append(node)                                                             # 류 아래에 호 추가
+        item["nodes"] = list(grouped.values())                                                                    # 최상위를 류로 교체
+    return view
+
+
+# ==============================================================
 # dict 키를 재귀로 camelCase 변환
 # ==============================================================
 def _camel(value: Any) -> Any:
@@ -141,6 +164,7 @@ def to_view(result: dict) -> TradeResultView:
         questions=_camel(questions),
         items=items,
         reviews=_camel(reviews),
+        tree=_tree(case),                                                                                         # 번호를 고르는 계층 트리
         hs_candidates=_camel(result.get("hs_candidates") or []),
         evidence=evidence,
         # HS 번호를 키로 둔 dict 는 배열로 바꾼다.

@@ -825,6 +825,18 @@
             "type": "array",
             "title": "고른 번호의 검토 결과"
           },
+          "tree": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "번호 고르기 트리. items[{id, name, selected, hints, nodes[{key, code, label, pick, hints, children}]}]"
+          },
           "hsCandidates": {
             "items": {
               "additionalProperties": true,

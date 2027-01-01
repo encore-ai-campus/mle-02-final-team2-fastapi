@@ -29,7 +29,7 @@ def _digits(code: object) -> str:
 def evidence_view(doc: dict) -> dict:
     view = {key: doc.get(key) for key in ("id", "kind", "title", "locator")}                                       # 모든 근거의 공통 항목
     if doc.get("kind") != "tariff":                                                                                # 관세율이 아니면
-        return view                                                                                                # 공통 항목만
+        return view                                                                                                    # 공통 항목만
     return view | {                                                                                                # 관세율 근거는 세율 정보 추가
         "fallbackYear": doc.get("fallback_year"),
         "territory": str(doc.get("id", "")).split(":")[1],                                                         # ID 의 두 번째 칸이 관세 영역
