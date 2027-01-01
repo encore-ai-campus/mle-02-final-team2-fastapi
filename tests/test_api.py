@@ -10,5 +10,5 @@ client = TestClient(app)                      # 테스트 클라이언트
 # ==============================================================
 def test_health():
     response = client.get("/health")          # 상태 확인 호출
-    assert response.status_code == 200
-    assert response.json()["status"] == "UP"
+    assert response.status_code == 200        # 정상 응답
+    assert response.json()["status"] == "UP"  # 상태 값

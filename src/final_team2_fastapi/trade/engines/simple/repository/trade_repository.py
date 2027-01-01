@@ -327,6 +327,9 @@ class TradeRepository:
                                                          "group": row["group_name_ko"] or ""})                                            # 호별로 {6자리, 품명, 묶음 이름} 누적
         return found                                                                                                                      # {호: [{code, name, group}]}
 
+    # ==============================================================
+    # 영역 코드별 이름 조회
+    # ==============================================================
     @cached_property
     def territories(self) -> dict[str, str]:
         return {row["territory_code"]: row["name_ko"] or row["name_en"] for row in self.select("select_territories")}                     # 영역 코드를 키로 하고 한글 우선 표시명을 값으로 만든 캐시 사전
@@ -394,6 +397,9 @@ class TradeRepository:
         return [row["name"] for row in self.select("select_item_names", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),
                                                                              "WORDS_JSON": json.dumps(words, ensure_ascii=False)})] if words else []
 
+    # ==============================================================
+    # 호(4자리) 목록 조회
+    # ==============================================================
     def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
         return self.select("select_hs_headings", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),              # SQL·RAG 양쪽 사용이 허용된 품명 자료 ID만 조회
                                                   "AS_OF_DATE": as_of or today_text()})                                                   # 날짜 미지정 시 한국 기준 당일을 HS 명칭 유효성에 사용

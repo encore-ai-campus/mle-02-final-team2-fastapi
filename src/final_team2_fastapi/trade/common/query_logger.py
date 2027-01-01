@@ -39,11 +39,17 @@ DEFAULT_SENSITIVE_KEYS: tuple[str, ...] = (
 )
 
 
+# ==============================================================
+# 민감 key 비교용 정규화
+# ==============================================================
 def _normalize_key(key: Any) -> str:
     """민감 키 비교용으로 소문자화하고 영숫자만 남긴다. 예: ``"DB_Password"`` → ``"dbpassword"``."""
     return "".join(char for char in str(key).lower() if char.isalnum())
 
 
+# ==============================================================
+# 긴 숫자 배열(벡터)인지 판정
+# ==============================================================
 def is_numeric_sequence(value: Any, min_length: int) -> bool:
     """bool을 제외한 int/float만 담긴 긴 list/tuple인지 확인한다 (벡터 판정 기준)."""
     # region [Python 설명] bool은 int의 하위 타입
@@ -58,6 +64,9 @@ def is_numeric_sequence(value: Any, min_length: int) -> bool:
     )
 
 
+# ==============================================================
+# JSON 배열 글이 벡터면 숫자 목록으로 변환
+# ==============================================================
 def parse_json_vector(value: Any, min_length: int) -> list | None:
     """JSON 배열 문자열(예: ``"[0.1, 0.2, ...]"``)이 숫자 ``min_length`` 개 이상이면 숫자 list, 아니면 ``None``.
 
@@ -73,6 +82,9 @@ def parse_json_vector(value: Any, min_length: int) -> list | None:
     return parsed if is_numeric_sequence(parsed, min_length) else None
 
 
+# ==============================================================
+# 쿼리·결과·트랜잭션 로그를 일관된 형식으로 출력
+# ==============================================================
 class QueryLogger:
     """쿼리/배치/결과/트랜잭션 로그를 일관된 형식으로 출력한다.
 
@@ -110,6 +122,9 @@ class QueryLogger:
     BATCH_LOG_LIMIT: ClassVar[int] = 100                                                                                         # 배치 로그에 표시할 최대 파라미터 건수
     DEFAULT_SENSITIVE_KEYS: ClassVar[tuple[str, ...]] = DEFAULT_SENSITIVE_KEYS                                                   # 권장 마스킹 키 목록
 
+    # ==============================================================
+    # 로그 설정을 검증해 보관
+    # ==============================================================
     def __init__(
         self,
         logger: logging.Logger,
@@ -146,11 +161,17 @@ class QueryLogger:
     # 실제 값은 밑줄로 시작하는 `_log_mode`에 저장하고, 외부에는 `log_mode` property만 노출한다.
     # 밑줄 접두사는 "내부용"이라는 관례일 뿐 Java의 private처럼 접근을 막지는 않는다.
     # endregion
+    # ==============================================================
+    # 현재 쿼리 로그 모드 반환
+    # ==============================================================
     @property
     def log_mode(self) -> str:
         """현재 쿼리 로그 모드."""
         return self._log_mode
 
+    # ==============================================================
+    # 쿼리 로그 모드를 검증해 설정
+    # ==============================================================
     @log_mode.setter
     def log_mode(self, value: str) -> None:
         """쿼리 로그 출력 모드를 읽거나 검증해 설정한다."""
@@ -158,16 +179,25 @@ class QueryLogger:
             raise ValueError(f"{self.mode_option_name} must be one of: {', '.join(self.allowed_modes)}")
         self._log_mode = value
 
+    # ==============================================================
+    # 허용하는 로그 모드 목록
+    # ==============================================================
     @property
     def allowed_modes(self) -> tuple[str, ...]:
         """이 logger 가 허용하는 로그 모드. ``allow_replay=True`` 이면 replay 가 추가된다."""
         return (*self.LOG_MODES, self.REPLAY_MODE) if self.allow_replay else self.LOG_MODES
 
+    # ==============================================================
+    # 결과 표의 최대 행 수 반환
+    # ==============================================================
     @property
     def result_log_limit(self) -> int:
         """결과 표에 표시할 최대 행 수."""
         return self._result_log_limit
 
+    # ==============================================================
+    # 결과 표의 최대 행 수 설정
+    # ==============================================================
     @result_log_limit.setter
     def result_log_limit(self, value: int) -> None:
         # True/False도 int로 판정되므로 bool을 먼저 거부한다.
@@ -176,11 +206,17 @@ class QueryLogger:
             raise ValueError("result_log_limit must be a non-negative integer")
         self._result_log_limit = value
 
+    # ==============================================================
+    # 마스킹할 key 목록 반환
+    # ==============================================================
     @property
     def sensitive_keys(self) -> tuple[str, ...]:
         """마스킹할 키 이름 목록(설정한 원래 표기)."""
         return self._sensitive_keys
 
+    # ==============================================================
+    # 마스킹할 key 목록 설정
+    # ==============================================================
     @sensitive_keys.setter
     def sensitive_keys(self, value: Collection[str] | None) -> None:
         # 문자열도 문자 단위로 순회 가능한 Collection이라 "password"를 넣으면 글자별 키가 되므로 막는다.
@@ -193,6 +229,9 @@ class QueryLogger:
         self._exact_keys = frozenset(normalized)
         self._suffix_keys = tuple(key for key in normalized if len(key) >= 6)
 
+    # ==============================================================
+    # 상세 로그가 출력되는 수준인지 확인
+    # ==============================================================
     def enabled(self) -> bool:
         """상세 로그가 출력되는 레벨인지 확인한다. 꺼져 있으면 렌더링 비용을 쓰지 않는다."""
         return self.logger.isEnabledFor(logging.INFO)
@@ -208,6 +247,9 @@ class QueryLogger:
         # `str.endswith(tuple)`은 tuple의 접미사 중 하나라도 일치하면 True다.
         return normalized in self._exact_keys or normalized.endswith(self._suffix_keys)
 
+    # ==============================================================
+    # 벡터 앞부분만 보이는 로그 문자열 생성
+    # ==============================================================
     def format_vector_preview(self, values: list | tuple, dimension: int) -> str:
         """벡터 앞부분만 표시할 로그 문자열을 만든다."""
         preview = ", ".join(f"{item:.6f}" for item in values[:self.VECTOR_LOG_PREVIEW_COUNT])
@@ -215,6 +257,9 @@ class QueryLogger:
             preview += ", ..."
         return f"<VECTOR [{preview}] dimension={dimension}>"
 
+    # ==============================================================
+    # 벡터를 축약하고 민감 값을 가린 사본 생성
+    # ==============================================================
     def sanitize(self, value: Any) -> Any:
         """로그용 복사본에서 벡터는 앞부분과 차원만, 민감한 키는 마스킹 값으로 표시한다."""
         # region [Python 설명] 재귀 함수와 dict/list/tuple comprehension
@@ -247,6 +292,9 @@ class QueryLogger:
             return tuple(self.sanitize(item) for item in value)
         return value
 
+    # ==============================================================
+    # 민감 key 만 마스킹 (바꿀 것이 없으면 원본)
+    # ==============================================================
     def mask(self, value: Any) -> Any:
         """민감한 키만 마스킹한다. 바꿀 키가 없으면 원본 객체를 그대로 돌려준다 (복사 없음)."""
         if not self._exact_keys:
@@ -276,6 +324,9 @@ class QueryLogger:
         # PostgreSQL execute()는 none 모드에서도 QUERY를 combined 형식으로 표시한다(force=True).
         return "combined" if force and self.log_mode == "none" else self.log_mode
 
+    # ==============================================================
+    # 쿼리 상세 로그 출력
+    # ==============================================================
     def log_query(
         self,
         statement_id: str,
@@ -344,6 +395,9 @@ class QueryLogger:
         except Exception as exc:
             self._log_failure("QUERY", statement_id, exc)
 
+    # ==============================================================
+    # 배치 쿼리와 앞부분 파라미터 기록
+    # ==============================================================
     def log_batch_query(self, statement_id: str, query: str, parameters_list: list, *, force: bool = False) -> None:
         """배치 쿼리와 앞의 최대 ``BATCH_LOG_LIMIT`` 건 로그용 파라미터를 실행 전에 기록한다.
 
@@ -414,6 +468,9 @@ class QueryLogger:
         except Exception as exc:
             self._log_failure(event, statement_id, exc)
 
+    # ==============================================================
+    # 한글을 두 칸으로 센 표시 폭 계산
+    # ==============================================================
     def display_width(self, value: str) -> int:
         """터미널 표시 폭을 계산한다. 한글 전각 문자는 두 칸으로 센다."""
         # region [Python 설명] unicodedata로 문자 폭 계산
@@ -423,6 +480,9 @@ class QueryLogger:
         # endregion
         return sum(0 if combining(char) else 2 if east_asian_width(char) in ("F", "W") else 1 for char in value)
 
+    # ==============================================================
+    # 표시용 셀 문자열 생성 (긴 값은 줄임)
+    # ==============================================================
     def format_result_cell(self, value: Any) -> str:
         """표시용 값만 문자열로 바꾸고 긴 값은 컬럼 폭에 맞게 줄인다."""
         try:
@@ -452,6 +512,9 @@ class QueryLogger:
             width += char_width
         return "".join(shortened) + "..."
 
+    # ==============================================================
+    # 결과 행을 ASCII 표로 변환
+    # ==============================================================
     def format_result_table(self, rows: list) -> str:
         """반환된 행을 원본 변경 없이 한글 표시 폭을 고려한 ASCII 표로 만든다."""
         # dict가 아닌 행(스칼라 등)은 "value" 컬럼 하나짜리 행으로 감싸 같은 방식으로 그린다.
@@ -472,6 +535,9 @@ class QueryLogger:
                   for index, header in enumerate(headers)]
         border = "+" + "+".join("-" * (width + 2) for width in widths) + "+"
 
+        # ==============================================================
+        # 셀 목록을 표 한 줄로 변환
+        # ==============================================================
         def table_line(values: list[str]) -> str:
             """셀 문자열 목록을 컬럼 폭에 맞춰 공백으로 채운 ``| a | b |`` 한 줄로 만든다."""
             return "| " + " | ".join(
@@ -482,6 +548,9 @@ class QueryLogger:
         return "\n".join([border, table_line(headers), border,
                           *(table_line(row) for row in cells), border])
 
+    # ==============================================================
+    # 결과 데이터를 표로 출력
+    # ==============================================================
     def log_result_data(self, statement_id: str, result: Any, *, log_scalar: bool = True) -> None:
         """``result_log`` 가 켜진 경우 반환 데이터를 최대 ``result_log_limit`` 행까지 표로 출력한다.
 
@@ -521,6 +590,9 @@ class QueryLogger:
     #=========================================================
     # 트랜잭션 로그는 세션의 상태 정리(try/finally) 바깥에서도 호출되므로, handler/filter 예외가
     # 트랜잭션 상태나 원래 예외 전파를 바꾸지 않도록 여기서 삼킨다.
+    # ==============================================================
+    # 트랜잭션 이벤트 출력
+    # ==============================================================
     def log_transaction(self, event: str) -> None:
         """``TRANSACTION BEGIN`` / ``COMMIT`` / ``ROLLBACK`` 을 출력한다."""
         try:
@@ -528,6 +600,9 @@ class QueryLogger:
         except Exception:
             pass
 
+    # ==============================================================
+    # commit 실패 등 트랜잭션 단계 실패 기록
+    # ==============================================================
     def log_transaction_failure(self, event: str, exc: BaseException) -> None:
         """commit 실패 등 트랜잭션 단계 실패를 ERROR로 남긴다. 예외 전파는 호출자가 담당한다."""
         try:
@@ -535,6 +610,9 @@ class QueryLogger:
         except Exception:
             pass
 
+    # ==============================================================
+    # rollback 실패를 traceback 과 함께 기록
+    # ==============================================================
     def log_rollback_failure(self, message: str = "TRANSACTION ROLLBACK FAILED") -> None:
         """rollback 실패를 traceback과 함께 남긴다. ``except`` 블록 안에서 호출해야 한다."""
         try:
@@ -542,6 +620,9 @@ class QueryLogger:
         except Exception:
             pass
 
+    # ==============================================================
+    # 로그 출력 실패를 WARNING 으로 기록
+    # ==============================================================
     def _log_failure(self, kind: str, statement_id: str, exc: Exception) -> None:
         """로그 출력 실패를 WARNING으로 남긴다. 이 경고 출력마저 실패하면 조용히 무시한다."""
         try:

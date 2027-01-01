@@ -57,6 +57,9 @@ SUMMARY_COUNTER_NAMES: tuple[str, ...] = (
 # 아래 isinstance 검사들이 예외 없이 "해당 타입 아님"으로 처리된다.
 # `SimpleNamespace(Node=...)`는 `types.Node`처럼 속성으로 꺼내 쓰는 간단한 객체다.
 # endregion
+# ==============================================================
+# 로그 표시에 쓰는 드라이버 값 타입 반환
+# ==============================================================
 @lru_cache(maxsize=1)
 def _driver_types() -> SimpleNamespace:
     """로그 표시에 필요한 드라이버 값 타입을 지연 import해 반환한다. neo4j가 없으면 빈 tuple로 채운다."""
@@ -71,16 +74,25 @@ def _driver_types() -> SimpleNamespace:
                            Date=Date, DateTime=DateTime, Duration=Duration, Time=Time)
 
 
+# ==============================================================
+# 값을 Cypher 리터럴로 표현할 수 없을 때의 내부 예외
+# ==============================================================
 class _NotCypherLiteral(Exception):
     """파라미터 값을 정확한 Cypher 리터럴로 표현할 수 없을 때 내부적으로 사용하는 예외."""
 
 
+# ==============================================================
+# 식별자 규칙에 맞지 않는 이름을 백틱으로 감쌈
+# ==============================================================
 def _cypher_name(key: Any) -> str:
     """식별자 규칙에 맞지 않는 이름을 백틱으로 감싼다. 예: ``a b`` → ```a b```."""
     text = str(key)
     return text if _IDENTIFIER.fullmatch(text) else "`" + text.replace("`", "``") + "`"
 
 
+# ==============================================================
+# 문자열을 Cypher 문자열 리터럴로 이스케이프 (로그용)
+# ==============================================================
 def _cypher_string(text: str) -> str:
     """Python 문자열을 작은따옴표 Cypher 문자열 리터럴로 이스케이프한다(로그 표시용)."""
     # region [Python 설명] 문자열 안의 역슬래시
@@ -107,6 +119,9 @@ def _cypher_string(text: str) -> str:
     return "'" + "".join(escaped) + "'"
 
 
+# ==============================================================
+# 파라미터 값을 Cypher 표현식 문자열로 변환
+# ==============================================================
 def _cypher_literal(value: Any, vector_min_length: int, *, full_vector: bool = False) -> str:
     """드라이버 파라미터 값을 ``:param`` 줄에 쓸 Cypher 표현식 문자열로 바꾼다.
 
@@ -171,6 +186,9 @@ def _cypher_literal(value: Any, vector_min_length: int, *, full_vector: bool = F
     raise _NotCypherLiteral(type(value).__name__)
 
 
+# ==============================================================
+# 쿼리 앞에 :param 줄을 붙인 로그 문자열 생성
+# ==============================================================
 def render_cypher_params(query_logger: QueryLogger, query: str, parameters: Mapping[str, Any]) -> str:
     """로그 출력용으로 ``query`` 앞에 Neo4j Browser의 ``:param`` 줄을 붙인 문자열을 만든다.
 
@@ -200,10 +218,16 @@ def render_cypher_params(query_logger: QueryLogger, query: str, parameters: Mapp
     return "\n".join(lines) + "\n\n" + query
 
 
+# ==============================================================
+# 로그용 스캐너가 Cypher 를 끝까지 해석하지 못할 때의 예외
+# ==============================================================
 class _CypherScanError(Exception):
     """로그용 스캐너가 Cypher 텍스트를 끝까지 해석하지 못했을 때(닫히지 않은 문자열·주석 등)."""
 
 
+# ==============================================================
+# Cypher 에서 파라미터 토큰의 위치 탐색 (로그용)
+# ==============================================================
 def _cypher_parameter_tokens(query: str) -> list[tuple[int, int, str]]:
     """Cypher 어휘 규칙으로 실제 파라미터 토큰 ``$name`` 의 위치를 찾는다(로그 전용, 실행에는 쓰지 않음).
 
@@ -277,6 +301,9 @@ def _cypher_parameter_tokens(query: str) -> list[tuple[int, int, str]]:
     return tokens
 
 
+# ==============================================================
+# 인라인 위치에 넣을 Cypher 리터럴 생성
+# ==============================================================
 def _inline_literal(value: Any, vector_min_length: int, *, full_vector: bool = False) -> str:
     """인라인 위치에 넣을 Cypher 리터럴. 연산자가 포함된 표현(음수, NaN·Infinity)은 괄호로 감싼다.
 
@@ -287,6 +314,9 @@ def _inline_literal(value: Any, vector_min_length: int, *, full_vector: bool = F
     return f"({literal})" if literal.startswith("-") or " / " in literal else literal
 
 
+# ==============================================================
+# 파라미터 자리에 값을 넣은 로그용 Cypher 생성
+# ==============================================================
 def render_cypher_inline(
     query_logger: QueryLogger,
     query: str,
@@ -333,6 +363,9 @@ def render_cypher_inline(
     return "".join(parts), ""
 
 
+# ==============================================================
+# combined 로그 본문 생성
+# ==============================================================
 def render_cypher_log(
     query_logger: QueryLogger,
     query: str,
@@ -351,6 +384,9 @@ def render_cypher_log(
     return f"{warning} ({reason}); showing :param lines instead\n" + render_cypher_params(query_logger, query, parameters)
 
 
+# ==============================================================
+# 마스킹한 재실행용 Cypher 를 파일에 기록
+# ==============================================================
 def log_cypher_replay(query_logger: QueryLogger, statement_id: str, query: str, parameters: Mapping[str, Any]) -> None:
     """파일에 전체 벡터를 포함한 마스킹된 재실행 Cypher를 기록한다."""
     target = logging.getLogger(CYPHER_FILE_LOGGER_NAME)
@@ -364,6 +400,9 @@ def log_cypher_replay(query_logger: QueryLogger, statement_id: str, query: str, 
         target.warning("Cypher replay rendering failed [%s]: %s", statement_id, type(exc).__name__)
 
 
+# ==============================================================
+# 결과 건수와 실행 시간을 파일에 기록
+# ==============================================================
 def log_cypher_result(statement_id: str, rows: int, elapsed_ms: float) -> None:
     """파일에 결과 건수와 실행 시간을 남긴다."""
     target = logging.getLogger(CYPHER_FILE_LOGGER_NAME)
@@ -372,6 +411,9 @@ def log_cypher_result(statement_id: str, rows: int, elapsed_ms: float) -> None:
                     request_query_suffix("cypher", advance=False))
 
 
+# ==============================================================
+# 실패한 쿼리의 FAILED 줄 기록
+# ==============================================================
 def log_cypher_failure(statement_id: str, exc: BaseException, elapsed_ms: float) -> None:
     """실행에 실패한 쿼리의 ``FAILED`` 줄을 파일과 터미널(ERROR)에 남긴다. 예외 종류와 Neo4j 상태 코드만 기록한다.
 
@@ -389,6 +431,9 @@ def log_cypher_failure(statement_id: str, exc: BaseException, elapsed_ms: float)
         pass                                                                                                                         # 로그 실패가 원래 예외를 가리지 않게 한다
 
 
+# ==============================================================
+# 결과 표에 쓸 그래프 값의 짧은 문자열 생성
+# ==============================================================
 def format_graph_value(value: Any) -> str:
     """결과 표 로그용으로 그래프 값을 짧은 문자열로 만든다. 반환 데이터 자체는 바꾸지 않는다.
 
@@ -432,11 +477,17 @@ def format_graph_value(value: Any) -> str:
     return str(value)
 
 
+# ==============================================================
+# 결과 표 셀 문자열 변환
+# ==============================================================
 def _format_result_cell(value: Any) -> str:
     """결과 표 셀 변환 함수. 최상위 문자열은 PostgreSQL 표와 같게 따옴표 없이 둔다."""
     return value if isinstance(value, str) else format_graph_value(value)
 
 
+# ==============================================================
+# 0 이 아닌 실행 카운터만 dict 로 반환
+# ==============================================================
 def summary_counters(summary: Any) -> dict[str, int]:
     """드라이버 ``ResultSummary.counters`` 중 0이 아닌 정수 값만 dict로 반환한다.
 
@@ -460,17 +511,26 @@ def summary_counters(summary: Any) -> dict[str, int]:
     return found
 
 
+# ==============================================================
+# 카운터 dict 를 한 줄 문자열로 변환
+# ==============================================================
 def _format_counters(counters: Mapping[str, int]) -> str:
     """counter dict를 ``{nodes_created: 1, properties_set: 2}`` 형식 문자열로 만든다."""
     return "{" + ", ".join(f"{name}: {value}" for name, value in counters.items()) + "}"
 
 
+# ==============================================================
+# 서버 측 실행 시간(ms) 반환 (없으면 None)
+# ==============================================================
 def _server_ms(summary: Any, name: str) -> int | None:
     """summary의 서버 측 시간 속성(ms)을 정수일 때만 반환하고, 없으면 ``None`` 을 반환한다."""
     value = getattr(summary, name, None)
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+# ==============================================================
+# 이름 붙은 Cypher 를 주입받은 드라이버로 실행하는 세션
+# ==============================================================
 class Neo4jDbSession(QuerySession):
     """``namespace.statement`` 이름의 Cypher를 주입받은 드라이버로 실행한다.
 
@@ -511,6 +571,9 @@ class Neo4jDbSession(QuerySession):
     # 이 클래스는 트랜잭션 밖에서는 호출마다 새 Session을, `transaction()` 안에서는 같은 Transaction을 사용한다.
     # endregion
 
+    # ==============================================================
+    # 드라이버와 로그 설정을 보관하고 mapper 등록
+    # ==============================================================
     def __init__(
         self,
         *,
@@ -548,36 +611,57 @@ class Neo4jDbSession(QuerySession):
         self.register_mappers()
 
     # 아래 property들은 값을 QueryLogger에 위임한다(PostgresDbSession의 property 설명 참고).
+    # ==============================================================
+    # 현재 Cypher 상세 로그 모드 반환
+    # ==============================================================
     @property
     def cypher_log_mode(self) -> str:
         """현재 Cypher 상세 로그 모드(combined / replay / separate / none)."""
         return self.query_logger.log_mode
 
+    # ==============================================================
+    # Cypher 로그 출력 방식 설정
+    # ==============================================================
     @cypher_log_mode.setter
     def cypher_log_mode(self, value: str) -> None:
         """Cypher 로그 출력 방식을 QueryLogger에 위임한다."""
         self.query_logger.log_mode = value
 
+    # ==============================================================
+    # 결과 표 로그 사용 여부 반환
+    # ==============================================================
     @property
     def result_log(self) -> bool:
         """조회/실행 결과를 표 형태로 로그에 남길지 여부."""
         return self.query_logger.result_log
 
+    # ==============================================================
+    # 결과 표 로그 사용 여부 설정
+    # ==============================================================
     @result_log.setter
     def result_log(self, value: bool) -> None:
         """조회 결과 로깅 설정을 QueryLogger에 위임한다."""
         self.query_logger.result_log = value
 
+    # ==============================================================
+    # 결과 표 로그의 최대 행 수 반환
+    # ==============================================================
     @property
     def result_log_limit(self) -> int:
         """결과 표 로그에 표시할 최대 행 수."""
         return self.query_logger.result_log_limit
 
+    # ==============================================================
+    # 결과 표 로그의 최대 행 수 설정
+    # ==============================================================
     @result_log_limit.setter
     def result_log_limit(self, value: int) -> None:
         """로그에 표시할 조회 결과 건수 제한을 QueryLogger에 위임한다."""
         self.query_logger.result_log_limit = value
 
+    # ==============================================================
+    # mapper 파일의 쿼리 블록을 읽어 등록
+    # ==============================================================
     def register_mappers(self) -> dict[str, str]:
         """``*.cypher`` mapper 파일에서 이름 붙은 쿼리 블록을 읽어 ``self.mappers`` 에 등록한다.
 
@@ -627,6 +711,9 @@ class Neo4jDbSession(QuerySession):
                 self.mapper_paths[statement_id] = path
         return self.mappers
 
+    # ==============================================================
+    # statement ID 를 검증하고 등록된 Cypher 반환
+    # ==============================================================
     def _query(self, statement_id: str) -> str:
         """``namespace.statement`` ID를 검증하고 등록된 Cypher 문자열을 반환한다.
 
@@ -648,16 +735,25 @@ class Neo4jDbSession(QuerySession):
         except KeyError as exc:
             raise LookupError(f"Cypher statement '{statement_id}' was not found") from exc
 
+    # ==============================================================
+    # 주입된 드라이버 반환 (없으면 RuntimeError)
+    # ==============================================================
     def _require_driver(self):
         """주입된 드라이버를 반환한다. 없으면 ``RuntimeError`` 를 낸다."""
         if self.driver is None:
             raise RuntimeError("Neo4j driver is required to execute Cypher; inject an official driver")
         return self.driver
 
+    # ==============================================================
+    # session 생성 인자 구성
+    # ==============================================================
     def _session_options(self) -> dict[str, Any]:
         """``driver.session(**옵션)`` 에 넘길 인자. database가 없으면 서버 기본 DB를 사용한다."""
         return {"database": self.database} if self.database else {}
 
+    # ==============================================================
+    # QUERY 로그 출력
+    # ==============================================================
     def _log_query(self, statement_id: str, query: str, parameters: Mapping[str, Any]) -> None:
         """QUERY 로그를 출력한다. combined 모드의 렌더링 함수로 ``render_cypher_log`` 를 넘긴다.
 
@@ -675,6 +771,9 @@ class Neo4jDbSession(QuerySession):
                                                         full_vector=self.cypher_log_mode == "replay"),
         )
 
+    # ==============================================================
+    # Cypher 를 한 번 실행하고 결과를 모두 읽음
+    # ==============================================================
     def _consume(self, runner, statement_id: str, query: str, bound_parameters: dict, log_query: bool, timings: dict):
         """``runner`` (Session 또는 Transaction)로 Cypher를 한 번 실행하고 결과를 모두 읽는다.
 
@@ -709,6 +808,9 @@ class Neo4jDbSession(QuerySession):
         timings["query_fetch_ms"] = (perf_counter() - fetch_started) * 1000
         return columns, records, summary
 
+    # ==============================================================
+    # statement 를 실행해 컬럼·레코드·summary 반환
+    # ==============================================================
     def _run_and_consume(
         self,
         statement_id: str,
@@ -740,6 +842,9 @@ class Neo4jDbSession(QuerySession):
             timings["session_ms"] = (perf_counter() - started) * 1000
             return self._consume(session, statement_id, query, bound_parameters, log_query, timings)
 
+    # ==============================================================
+    # 실행 결과 요약 줄 출력
+    # ==============================================================
     def _log_done(self, event: str, statement_id: str, records: list, summary: Any, timings: dict, started: float) -> None:
         """``RESULT`` / ``DONE`` 요약 줄(행 수, counters, 시간)을 출력한다. 값 변환 실패는 경고만 남긴다."""
         log_cypher_result(statement_id, len(records), (perf_counter() - started) * 1000)
@@ -764,6 +869,9 @@ class Neo4jDbSession(QuerySession):
             server_consumed_after_ms=consumed,
         )
 
+    # ==============================================================
+    # 조회 결과를 dict 목록으로 반환
+    # ==============================================================
     def select_list(self, statement_id: str, parameters: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
         """Neo4j 레코드를 dict 목록으로 반환한다. Node 등 드라이버 그래프 객체는 그대로 유지한다.
 
@@ -780,11 +888,17 @@ class Neo4jDbSession(QuerySession):
         self._log_done("RESULT", statement_id, rows, summary, timings, started)
         return rows
 
+    # ==============================================================
+    # 첫 레코드 반환 (없으면 None)
+    # ==============================================================
     def select_one(self, statement_id: str, parameters: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
         """첫 레코드를 반환하고, 결과가 없으면 ``None`` 을 반환한다(LIMIT를 자동 추가하지 않음)."""
         records = self.select_list(statement_id, parameters)
         return records[0] if records else None
 
+    # ==============================================================
+    # execute 의 공통 구현: 반환값과 summary
+    # ==============================================================
     def _execute(self, statement_id: str, parameters: Mapping[str, Any] | None, *, batch: bool):
         """``execute()`` 공통 구현. ``(반환값, summary)`` 를 돌려준다.
 
@@ -804,6 +918,9 @@ class Neo4jDbSession(QuerySession):
             self._log_done("DONE", statement_id, records, summary, timings, started)
         return result, summary
 
+    # ==============================================================
+    # Cypher 한 번 실행
+    # ==============================================================
     def execute(self, statement_id: str, parameters: Mapping[str, Any] | None = None) -> Any:
         """Cypher를 한 번 실행한다. 결과 컬럼이 있으면 레코드를, 없으면 드라이버 summary를 반환한다.
 
@@ -814,6 +931,9 @@ class Neo4jDbSession(QuerySession):
         result, _ = self._execute(statement_id, parameters, batch=False)
         return result
 
+    # ==============================================================
+    # 같은 Cypher 를 여러 파라미터로 한 트랜잭션에서 실행
+    # ==============================================================
     def execute_many(
         self,
         statement_id: str,
@@ -865,6 +985,9 @@ class Neo4jDbSession(QuerySession):
         )
         return results
 
+    # ==============================================================
+    # session 과 transaction 을 열고 끝나면 commit 또는 rollback
+    # ==============================================================
     @contextmanager
     def transaction(self) -> Iterator["Neo4jDbSession"]:
         """Neo4j Session 하나와 Transaction 하나를 열고, 블록 종료 시 commit 또는 rollback한다.
@@ -913,6 +1036,9 @@ class Neo4jDbSession(QuerySession):
             finally:
                 self._active_transaction = None
 
+    # ==============================================================
+    # rollback 시도 (rollback 예외는 전파하지 않음)
+    # ==============================================================
     def _rollback(self, transaction, *, after_commit_failure: bool = False) -> None:
         """rollback을 시도하고 결과를 로그로 남긴다. rollback 예외는 전파하지 않는다(원래 예외를 보존)."""
         # commit()이 실패한 뒤에는 서버가 이미 commit했을 수 있고(예: IncompleteCommit),

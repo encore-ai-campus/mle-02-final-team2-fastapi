@@ -56,22 +56,37 @@ def log_base_dir() -> Path:
     return LOG_DIR / scope if scope else LOG_DIR
 
 
+# ==============================================================
+# 날짜별 로그 폴더
+# ==============================================================
 def log_day_dir(day: date | None = None) -> Path:
     return log_base_dir() / f"{day or date.today():%Y-%m-%d}"
 
 
+# ==============================================================
+# trace 로그 파일 경로
+# ==============================================================
 def trace_log_path() -> Path:
     return log_base_dir() / "trace.jsonl"                            # 요청 추적 기록(JSON 한 줄, 날짜 폴더 밖)
 
 
+# ==============================================================
+# Cypher 재실행 로그 파일 경로
+# ==============================================================
 def cypher_log_path(day: date | None = None) -> Path:
     return log_day_dir(day) / "replay.cypher"                        # Neo4j Cypher 실행 기록(쿼리·바인드·결과가 한 블록, Neo4j Browser 에서 복사 실행)
 
 
+# ==============================================================
+# 성능 로그 파일 경로
+# ==============================================================
 def performance_log_path(day: date | None = None) -> Path:
     return log_day_dir(day) / "performance.log"                      # 요청 단위 성능 기록(JSON 한 줄)
 
 
+# ==============================================================
+# 오류 로그 파일 경로
+# ==============================================================
 def error_log_path(day: date | None = None) -> Path:
     return log_day_dir(day) / "error.log"                            # 실패한 요청의 오류 종류 기록
 

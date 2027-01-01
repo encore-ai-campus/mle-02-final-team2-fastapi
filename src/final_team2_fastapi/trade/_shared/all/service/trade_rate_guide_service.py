@@ -49,12 +49,17 @@ PRIORITY = """**어떤 세율이 먼저인가요?** (관세법 제50조)
 출처: 국가법령정보센터 [관세법 제50조](https://www.law.go.kr/법령/관세법/제50조) (2026-10-02 시행), [FTA 관세특례법 제5조](https://www.law.go.kr/법령/자유무역협정의이행을위한관세법의특례에관한법률/제5조)·제6조·제8조·제9조 (2026-01-02 시행)"""
 
 
+# ==============================================================
 # 화면에 보일 세율 한 줄
 # 한미 FTA 가 아닌 FTA 를 말했는지. DB 에는 다른 FTA 세율도 있지만 지원 범위가 아니라 조회 단계에서 뺌
+# ==============================================================
 def asks_other_fta(text: str) -> bool:
     return bool(OTHER_FTA.search(text or ""))
 
 
+# ==============================================================
+# 세율 한 줄: 번호·종류·이름·특수 여부
+# ==============================================================
 class RateLine(NamedTuple):
     code: str                                                     # 10자리 번호
     kind: str                                                     # 세율 부호
@@ -64,21 +69,32 @@ class RateLine(NamedTuple):
     special: bool                                                 # 원산지에 따라 신청하는 세율
 
 
+# ==============================================================
 # 예상 적용 세율과 이유, 전체 세율
+# ==============================================================
 class RateGuide(NamedTuple):
     expected: RateLine | None                                     # 조건을 알 수 없으면 None
     reason: str                                                   # 그렇게 본 이유, 또는 정하지 못한 이유
     lines: list[RateLine]                                         # 예상 적용 세율을 포함한 전체
 
+    # ==============================================================
+    # 예상 세율을 뺀 나머지 세율 목록
+    # ==============================================================
     def others(self) -> list[RateLine]:
         return [line for line in self.lines if line != self.expected]
 
 
+# ==============================================================
+# "8%" 형태의 글을 숫자로 변환 (아니면 None)
+# ==============================================================
 def percent(value: str) -> float | None:
     found = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%\s*", value)      # 종량세·조건이 붙은 세율은 None
     return float(found.group(1)) if found else None
 
 
+# ==============================================================
+# DB 세율 행에 적용 조건을 붙여 RateLine 생성
+# ==============================================================
 def rate_line(rate: dict) -> RateLine:
     kind: str = rate["rate_kind"] or ""
     condition, special = next(((text, origin) for prefix, text, origin in KINDS if kind.startswith(prefix)), (UNKNOWN_CONDITION, False))

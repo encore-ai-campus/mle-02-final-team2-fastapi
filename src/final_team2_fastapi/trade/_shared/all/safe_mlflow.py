@@ -55,6 +55,9 @@ _PATTERNS = [(re.compile(p), r) for p, r in _PATTERNS]
 _state = {"root": None, "terms": [], "keep_message": False}
 
 
+# ==============================================================
+# 문자열의 민감 정보를 가리고 프로젝트 경로를 상대 경로로 변환
+# ==============================================================
 def mask_text(text: str) -> str:
     """문자열 하나를 마스킹한다. 프로젝트 루트 아래 경로는 상대 경로로 바꾼다."""
     root = _state["root"]
@@ -69,6 +72,9 @@ def mask_text(text: str) -> str:
     return text
 
 
+# ==============================================================
+# dict·list 를 재귀로 돌며 문자열 마스킹
+# ==============================================================
 def mask(value):
     """dict·list 를 재귀로 따라가며 문자열을 마스킹한다. 알 수 없는 객체는 문자열로 바꿔 처리한다."""
     if value is None or isinstance(value, (bool, int, float)):
@@ -83,6 +89,9 @@ def mask(value):
     return mask_text(str(value))
 
 
+# ==============================================================
+# stack frame 파일 경로를 개인정보 없는 표기로 변환
+# ==============================================================
 def _relative_file(filename: str) -> str:
     """stack frame 의 파일 경로를 개인정보 없는 표기로 바꾼다."""
     path = filename.replace("\\", "/")
@@ -96,6 +105,9 @@ def _relative_file(filename: str) -> str:
     return "<external>/" + path.rsplit("/", 1)[-1]
 
 
+# ==============================================================
+# 예외 연쇄를 종류·상대 경로·줄 번호·함수명만으로 재구성
+# ==============================================================
 def safe_stacktrace(error: BaseException) -> str:
     """예외 연쇄를 종류·상대 경로·줄 번호·함수명만으로 다시 만든다. 소스 줄은 넣지 않는다."""
     lines, seen = [], set()
@@ -108,6 +120,9 @@ def safe_stacktrace(error: BaseException) -> str:
     return "\n".join(lines)
 
 
+# ==============================================================
+# span 종료 직전에 내용과 Trace 태그 정리
+# ==============================================================
 def _sanitize_span(span):
     """span 종료 직전에 호출된다. 루트 span 이면 Trace 태그·메타데이터도 정리한다."""
     from opentelemetry.trace import Status
@@ -143,6 +158,9 @@ def _sanitize_span(span):
                             store[key] = mask_text(value)
 
 
+# ==============================================================
+# span 처리 지점을 감싸 마지막에 마스킹이 실행되게 함
+# ==============================================================
 def _patch_span_pipeline():
     """span 처리 지점을 감싼다. 안전장치는 사용자 processor 뒤에 항상 마지막으로 실행된다.
 
@@ -153,6 +171,9 @@ def _patch_span_pipeline():
 
     original = span_module.apply_span_processors
 
+    # ==============================================================
+    # 원래 처리를 실행한 뒤 span 마스킹
+    # ==============================================================
     def apply_then_sanitize(span):
         original(span)
         try:
@@ -169,6 +190,9 @@ def _patch_span_pipeline():
     span_module.apply_span_processors = apply_then_sanitize
 
 
+# ==============================================================
+# MLflow 클라이언트의 태그·파라미터·artifact 경로를 감싸 마스킹
+# ==============================================================
 def _patch_client():
     """Run 태그·파라미터·artifact 가 지나가는 클라이언트 공통 지점을 감싼다."""
     from mlflow.entities import Param, RunTag
@@ -177,25 +201,43 @@ def _patch_client():
     originals = {n: getattr(C, n) for n in
                  ("create_run", "log_batch", "log_param", "set_tag", "log_artifact", "log_artifacts")}
 
+    # ==============================================================
+    # 민감한 이름이면 값을 숨기고 아니면 마스킹해 반환
+    # ==============================================================
     def value_of(key, value):
         return "[SECRET]" if _SENSITIVE_ENV.search(key) else mask_text(str(value))
 
+    # ==============================================================
+    # 태그를 마스킹해 Run 생성
+    # ==============================================================
     def create_run(self, experiment_id, start_time=None, tags=None, run_name=None):
         tags = {k: value_of(k, v) for k, v in (tags or {}).items()}
         return originals["create_run"](self, experiment_id, start_time, tags,
                                        mask_text(run_name) if run_name else run_name)
 
+    # ==============================================================
+    # 파라미터·태그를 마스킹해 일괄 기록
+    # ==============================================================
     def log_batch(self, run_id, metrics=(), params=(), tags=(), *args, **kwargs):
         params = [Param(p.key, value_of(p.key, p.value)) for p in params]
         tags = [RunTag(t.key, value_of(t.key, t.value)) for t in tags]
         return originals["log_batch"](self, run_id, metrics, params, tags, *args, **kwargs)
 
+    # ==============================================================
+    # 파라미터 값을 마스킹해 기록
+    # ==============================================================
     def log_param(self, run_id, key, value, *args, **kwargs):
         return originals["log_param"](self, run_id, key, value_of(key, value), *args, **kwargs)
 
+    # ==============================================================
+    # 태그 값을 마스킹해 기록
+    # ==============================================================
     def set_tag(self, run_id, key, value, *args, **kwargs):
         return originals["set_tag"](self, run_id, key, value_of(key, value), *args, **kwargs)
 
+    # ==============================================================
+    # 텍스트 파일은 마스킹한 사본을, 그 밖은 원본을 복사
+    # ==============================================================
     def clean_copy(source: Path, target: Path):
         if source.suffix.lower() not in _TEXT_SUFFIXES:
             raise ValueError(f"텍스트가 아닌 artifact 는 올리지 않는다: {source.name}")
@@ -203,6 +245,9 @@ def _patch_client():
         # utf-8 이 아니면 예외가 난다. 검사하지 못한 파일은 올리지 않는다.
         target.write_text(mask_text(source.read_text(encoding="utf-8")), encoding="utf-8")
 
+    # ==============================================================
+    # 마스킹한 사본으로 artifact 파일 기록
+    # ==============================================================
     def log_artifact(self, run_id, local_path, artifact_path=None):
         temp = Path(tempfile.mkdtemp())
         try:
@@ -212,6 +257,9 @@ def _patch_client():
         finally:
             shutil.rmtree(temp, ignore_errors=True)
 
+    # ==============================================================
+    # 마스킹한 사본으로 artifact 폴더 기록
+    # ==============================================================
     def log_artifacts(self, run_id, local_dir, artifact_path=None):
         temp = Path(tempfile.mkdtemp())
         try:
@@ -227,6 +275,9 @@ def _patch_client():
         setattr(C, function.__name__, function)
 
 
+# ==============================================================
+# 평가 결과(assessment) 직렬화 지점에 마스킹 적용
+# ==============================================================
 def _patch_assessments():
     """assessment(평가 점수·scorer 오류)는 span 을 거치지 않으므로 직렬화 지점에서 정리한다.
 
@@ -238,12 +289,18 @@ def _patch_assessments():
     error_to_proto, error_to_dict = AssessmentError.to_proto, AssessmentError.to_dictionary
     assessment_to_proto = Assessment.to_proto
 
+    # ==============================================================
+    # 평가 오류 메시지 마스킹
+    # ==============================================================
     def clean(error):
         message = error.error_message
         if message:
             message = mask_text(message) if _state["keep_message"] else "[REMOVED]"
         return AssessmentError(error.error_code, message, None)
 
+    # ==============================================================
+    # 평가 항목을 직렬화하면서 설명·메타데이터 마스킹
+    # ==============================================================
     def to_proto(self):
         proto = assessment_to_proto(self)
         if proto.rationale:
@@ -257,6 +314,9 @@ def _patch_assessments():
     Assessment.to_proto = to_proto
 
 
+# ==============================================================
+# 안전장치를 설치하고 mlflow 모듈 반환
+# ==============================================================
 def install(project_root, project: str, extra_terms=(), keep_exception_message: bool = False):
     """안전장치를 설치하고 mlflow 모듈을 돌려준다.
 
@@ -296,6 +356,9 @@ def install(project_root, project: str, extra_terms=(), keep_exception_message: 
 
     original_git = environment._resolve_git_metadata
 
+    # ==============================================================
+    # git 저장소 주소를 가린 실행 메타데이터 반환
+    # ==============================================================
     def git_without_url():
         return {**original_git(), "mlflow.source.git.repoURL": "-"}
 
@@ -303,6 +366,9 @@ def install(project_root, project: str, extra_terms=(), keep_exception_message: 
 
     from mlflow.entities.span_event import SpanEvent
 
+    # ==============================================================
+    # 예외를 종류만 담은 span 이벤트로 변환
+    # ==============================================================
     def from_exception(cls, exception):
         return cls(name="exception", attributes={
             "exception.type": type(exception).__name__,

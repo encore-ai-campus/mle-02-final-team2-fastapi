@@ -45,6 +45,9 @@ if not logger.handlers:
 _lock = threading.Lock()
 
 
+# ==============================================================
+# 설정한 사용량 상한 반환
+# ==============================================================
 def limit_of(name: str) -> int | None:
     """설정한 상한. 비었거나 0 이상의 정수가 아니면 None (임베딩만 비었을 때 기본값)."""
     value = (os.getenv(name) or "").strip()
@@ -53,19 +56,31 @@ def limit_of(name: str) -> int | None:
     return int(value) if value.isdigit() else None
 
 
+# ==============================================================
+# 서울 기준 오늘 날짜
+# ==============================================================
 def today() -> str:
     return datetime.now(SEOUL).date().isoformat()
 
 
+# ==============================================================
+# 사용량 집계 파일 경로
+# ==============================================================
 def _path() -> Path:
     return Path((os.getenv("TRADE_USAGE_FILE") or "").strip() or "logs/openai_usage.json")
 
 
+# ==============================================================
+# 사용량 집계 읽기
+# ==============================================================
 def _load() -> dict:
     path = _path()
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
+# ==============================================================
+# 사용량 집계를 임시 파일을 거쳐 저장
+# ==============================================================
 def _save(data: dict) -> None:
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -74,15 +89,24 @@ def _save(data: dict) -> None:
     os.replace(temp, path)
 
 
+# ==============================================================
+# 오늘 날짜의 집계 항목 반환 (없으면 생성)
+# ==============================================================
 def _day(data: dict) -> dict:
     return data.setdefault(today(), {"chat": 0, "embed": 0, "chat_input_tokens": 0, "chat_output_tokens": 0,
                                      "embed_tokens": 0, "cost_usd": 0.0, "members": {}})
 
 
+# ==============================================================
+# 회원별 집계 항목 반환 (없으면 생성)
+# ==============================================================
 def _member(day: dict, key: str) -> dict:
     return day["members"].setdefault(key, {"chat": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0})
 
 
+# ==============================================================
+# 채팅 질문 한 건 예약 (상한 초과면 False)
+# ==============================================================
 def reserve_chat(member: str) -> bool:
     """OpenAI 로 처리할 질문 하나를 센다. 전체나 회원 상한이 찼거나 설정이 없으면 False."""
     total, per_member = limit_of(CHAT_LIMIT), limit_of(CHAT_USER_LIMIT)
@@ -100,6 +124,9 @@ def reserve_chat(member: str) -> bool:
     return True
 
 
+# ==============================================================
+# 임베딩 호출 한 건 예약 (상한 초과면 False)
+# ==============================================================
 def reserve_embedding() -> bool:
     """임베딩 호출 하나를 센다. 상한이 찼거나 집계를 못 하면 False 이고 이번 작업에 표시를 남긴다."""
     try:
@@ -119,6 +146,9 @@ def reserve_embedding() -> bool:
     return allowed
 
 
+# ==============================================================
+# 단가 설정값 반환 (없으면 None)
+# ==============================================================
 def _price(key: str) -> float | None:
     try:
         return float(os.getenv(PRICES[key]) or "")
@@ -126,6 +156,9 @@ def _price(key: str) -> float | None:
         return None
 
 
+# ==============================================================
+# 토큰 수와 단가로 예상 비용 계산
+# ==============================================================
 def _cost(input_tokens: int | None, output_tokens: int | None, kind: str) -> float | None:
     if input_tokens is None:
         return None
@@ -138,6 +171,9 @@ def _cost(input_tokens: int | None, output_tokens: int | None, kind: str) -> flo
     return (input_tokens * in_price + (output_tokens or 0) * out_price) / 1_000_000
 
 
+# ==============================================================
+# OpenAI 호출의 토큰과 예상 비용 기록
+# ==============================================================
 def record(kind: str, purpose: str, model: str | None, input_tokens: int | None, output_tokens: int | None = None,
            calls: int = 1) -> None:
     """OpenAI 호출의 토큰과 예상 비용을 로그와 집계에 남긴다. 질문·답 내용은 적지 않는다. kind: chat 또는 embed"""
@@ -167,6 +203,9 @@ def record(kind: str, purpose: str, model: str | None, input_tokens: int | None,
         logger.error("사용량 집계 실패: %s", type(error).__name__)
 
 
+# ==============================================================
+# 최근 날짜의 사용량 집계 목록
+# ==============================================================
 def report(days: int) -> list[tuple[str, dict]]:
     """최근 날짜부터 (날짜, 집계)."""
     with _lock:
@@ -175,15 +214,27 @@ def report(days: int) -> list[tuple[str, dict]]:
     return [(day, row) for day, row in sorted(data.items(), reverse=True) if day >= since]
 
 
+# ==============================================================
+# OpenAI 채팅 호출의 사용량을 기록하는 callback
+# ==============================================================
 class OpenAIUsageCallback(BaseCallbackHandler):
     """OpenAI 채팅 모델에만 붙인다. 호출마다 record 를 부른다."""
 
+    # ==============================================================
+    # 호출별 시작 시각 저장소 초기화
+    # ==============================================================
     def __init__(self) -> None:
         self.starts: dict[UUID, float] = {}
 
+    # ==============================================================
+    # 호출 시작 시각 보관
+    # ==============================================================
     def on_chat_model_start(self, serialized: dict, messages: list, *, run_id: UUID, **kwargs: object) -> None:
         self.starts[run_id] = perf_counter()
 
+    # ==============================================================
+    # 응답의 토큰 사용량 기록
+    # ==============================================================
     def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: object) -> None:
         self.starts.pop(run_id, None)
         message = getattr(response.generations[0][0], "message", None)
@@ -191,6 +242,9 @@ class OpenAIUsageCallback(BaseCallbackHandler):
         model = (getattr(message, "response_metadata", None) or {}).get("model_name")
         record("chat", "answer", model, usage.get("input_tokens"), usage.get("output_tokens"))
 
+    # ==============================================================
+    # 실패한 호출 기록
+    # ==============================================================
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         self.starts.pop(run_id, None)
         record("chat", "answer_failed", None, None)

@@ -60,6 +60,9 @@ logger = logging.getLogger(__name__)                                            
 MISSING_DECISION = "고시 연번 {} 결정은 원문을 근거로 가져오지 못해 내용을 확인하지 못했습니다."                        # 연번을 적은 질문의 근거 부족 안내
 
 
+# ==============================================================
+# 요청한 사례 번호 중 근거에 없는 것의 안내 문구 생성
+# ==============================================================
 def missing_decision_notice(entry_numbers: list[int], documents: list) -> str | None:
     shown = {doc["decision"]["entry_no"] for doc in documents if doc["kind"] == "case"}                                  # 근거로 가져온 결정 연번
     missing = [str(number) for number in dict.fromkeys(entry_numbers) if number not in shown]                              # 중복 없이 빠진 연번
@@ -640,6 +643,9 @@ class TradeWorkflowService:
                                                            self.tree_again(state, analysis)))
         return result
 
+    # ==============================================================
+    # 함께 실행한 질문 분석이 업무 질문으로 판정했는지 확인
+    # ==============================================================
     def asks_about_goods(self) -> bool:
         """함께 시작한 질문 분석이 업무 질문으로 봤는지. 분석이 실패했거나 의도를 고르지 못했으면 주제 검사를 그대로 따름."""
         try:
@@ -648,14 +654,23 @@ class TradeWorkflowService:
             return False
         return bool(analysis.get("intents")) and analysis["in_scope"]
 
+    # ==============================================================
+    # 후보 트리 답 제출이면 앞 차례의 질문 분석 재사용
+    # ==============================================================
     def known_analysis(self) -> tuple:
         """후보 트리 답 제출이면 앞 차례의 질문 분석 (모델을 다시 부르지 않음)."""
         return (self.reuse["analysis"],) if self.tree_submit and self.reuse and self.reuse.get("analysis") else ()
 
+    # ==============================================================
+    # 새 사실로 트리를 처음부터 다시 만들 차례인지 판정
+    # ==============================================================
     def tree_again(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
         """이어진 상담에서 트리를 다시 만드는 차례인지. 이때는 앞에서 고른 류·호에 묶이지 않고 새 사실로 처음부터 다시 찾음."""
         return self.tree_usable(state, analysis) and bool((state.get("choices") or {}).get("case"))
 
+    # ==============================================================
+    # 의사결정 트리 상담을 쓸 수 있는 물품인지 판정
+    # ==============================================================
     def tree_usable(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
         """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·비교·검색 전용은 자동 단계 판단)."""
         return (judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
@@ -738,7 +753,9 @@ class TradeWorkflowService:
         choices: ChoiceAnswers = state.get("choices") or {}
         as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
 
+        # ==============================================================
         # 소호 고르기: 규정 호 아래 번호에서 고르고, 고른 답과 어긋나는 후보를 뺀 뒤 근거 등급을 붙임
+        # ==============================================================
         def select_sixes(rule_path: RulePath) -> SixStep:
             step: SixStep = self.search.select_sixes(state["question"], analysis, cases, rule_path, choices)
             rows = drop_contradicted(step.rows, choices, rule_path)
@@ -840,6 +857,9 @@ class TradeWorkflowService:
         write("execution", "candidate_tree_review", {"verdicts": [(row["code"], row["verdict"]) for row in review]})
         return self.tree_result(state, analysis, judgment, case, before["carry"]["path"], navigator)
 
+    # ==============================================================
+    # 트리 상담 결과를 상태 값으로 구성
+    # ==============================================================
     def tree_result(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, case: dict, path: RulePath,
                     navigator: RuleNavigator) -> dict:
         corpus = self.search.corpus

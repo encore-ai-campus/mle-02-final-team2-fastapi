@@ -122,6 +122,9 @@ class TradePlannerService:
                 return service.analyze(question, names)
         return analysis
 
+    # ==============================================================
+    # 질문을 분석해 검색 계획 상태 생성
+    # ==============================================================
     def plan(self, question: str, known: dict | None = None) -> TradeState:
         analysis = QuestionAnalysis(**known) if known else self.direct_analysis(question)      # known: 후보 트리 답 제출은 앞 분석을 그대로 씀                                                                         # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
         from_l1 = not known and analysis is not None                                                                                    # L1 규칙 경로로 분석했는지 기억해 정형 답변(L2) 대상 판정에 사용

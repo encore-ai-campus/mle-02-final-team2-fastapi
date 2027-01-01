@@ -94,6 +94,9 @@ def describe_schema(schema: dict) -> str:
     lines: list[str] = []                                                                          # 설명 목록
     seen: set[str] = set()                                                                         # 펼치는 중인 $ref (재귀 정의는 한 번만)
 
+    # ==============================================================
+    # JSON 스키마를 재귀로 돌며 설명(description) 모으기
+    # ==============================================================
     def walk(node, path: str) -> None:
         if not isinstance(node, dict):                                                             # true/false 스키마는 설명이 없음
             return
@@ -137,6 +140,9 @@ def with_field_descriptions(messages: list[dict], schema: dict) -> list[dict]:
 # ==============================================================
 class LocalChatModel(ChatOpenAI):
 
+    # ==============================================================
+    # 구조화 출력 스키마를 자체 LLM 서버 형식에 맞춰 요청 본문 생성
+    # ==============================================================
     def _get_request_payload(self, input_, *, stop=None, **kwargs) -> dict:
         payload = super()._get_request_payload(input_, stop=stop, **kwargs)                        # LangChain 이 만든 요청 본문
         response_format = payload.get("response_format")                                           # 구조화 출력 지정

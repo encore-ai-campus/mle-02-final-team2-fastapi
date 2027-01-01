@@ -303,7 +303,9 @@ class TradeWorkflowService:
         choices: ChoiceAnswers = state.get("choices") or {}
         as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
 
+        # ==============================================================
         # 소호 고르기: 규정 호 아래 번호에서 고르고, 고른 답과 어긋나는 후보를 뺀 뒤 근거 등급을 붙임
+        # ==============================================================
         def select_sixes(rule_path: RulePath) -> SixStep:
             step: SixStep = self.search.select_sixes(state["question"], analysis, cases, rule_path, choices)
             rows = drop_contradicted(step.rows, choices, rule_path)
@@ -336,6 +338,9 @@ class TradeWorkflowService:
         return (judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
                 and not state.get("search_only"))
 
+    # ==============================================================
+    # 상태에 맞는 규정 탐색기(트리 또는 기본) 생성
+    # ==============================================================
     def navigator(self, state: TradeState, analysis: QuestionAnalysis) -> RuleNavigator:
         corpus = self.search.corpus
         arguments = (self.search.client, corpus.headings, corpus.chunks, lambda query: corpus.search_headings(query, HS_NAME_TOP_K))
@@ -343,6 +348,9 @@ class TradeWorkflowService:
             return TreeRuleNavigator(*arguments, lambda context: None, lambda query: similar_cases(self.search, query))          # 이 패키지에는 문서 안전 검사 단계가 없음
         return RuleNavigator(*arguments)
 
+    # ==============================================================
+    # 후보 트리 상담 차례 처리 (해당 없으면 None)
+    # ==============================================================
     def tree_work(self, state: TradeState, analysis: QuestionAnalysis, navigator: RuleNavigator) -> dict | None:
         choices: ChoiceAnswers = state.get("choices") or {}
         before: dict = choices.get("case") or {}
@@ -395,6 +403,9 @@ class TradeWorkflowService:
             case["tree_note"] = new_tree_note(before, choices)
         return self.tree_result(state, analysis, judgment, case, path, navigator)
 
+    # ==============================================================
+    # 사용자가 고른 번호를 재검토해 결과 구성
+    # ==============================================================
     def review_selection(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, before: dict, navigator: RuleNavigator) -> dict:
         if only_asks(state.get("choices")):                               # 묻기만 한 차례: 고른 번호와 물품 설명을 그대로 둠
             return self.tree_result(state, analysis, judgment, before, before["carry"]["path"], navigator)
@@ -413,6 +424,9 @@ class TradeWorkflowService:
         write("execution", "candidate_tree_review", {"verdicts": [(row["code"], row["verdict"]) for row in review]})
         return self.tree_result(state, analysis, judgment, case, before["carry"]["path"], navigator)
 
+    # ==============================================================
+    # 트리 상담 결과를 상태 값으로 구성
+    # ==============================================================
     def tree_result(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, case: dict, path: RulePath,
                     navigator: RuleNavigator) -> dict:
         corpus = self.search.corpus
@@ -434,6 +448,9 @@ class TradeWorkflowService:
         return {"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *self.note_documents(evidence, path, navigator)],
                 "badge": answer_badge(candidates, judgment), "branch_points": [], "classification": case, "code_lists": lists}
 
+    # ==============================================================
+    # 분류 경로에 나온 류의 주 원문을 근거 문서로 추가
+    # ==============================================================
     def note_documents(self, evidence: list, path: RulePath, navigator: RuleNavigator) -> list[RuleDocument]:
         known: set[str] = {doc["id"] for doc in evidence}                                                               # 이미 근거에 있는 문서 ID
         chapters: list[str] = [row["chapter"] for row in path["chapters"] if row["note_quote"]]                         # 주 인용이 있는 류 먼저

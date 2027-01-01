@@ -20,6 +20,9 @@ _loop = asyncio.new_event_loop()
 threading.Thread(target=_loop.run_forever, name="background-loop", daemon=True).start()
 
 
+# ==============================================================
+# coroutine 을 공용 루프에서 실행 (시간 초과 시 취소)
+# ==============================================================
 def run_in_background_loop(coroutine: Coroutine[Any, Any, T], timeout: float) -> T:
     """coroutine 을 공용 루프에서 실행하고 결과를 돌려준다. timeout 초를 넘기면 작업을 취소하고 TimeoutError.
 

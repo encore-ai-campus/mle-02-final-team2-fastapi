@@ -41,6 +41,9 @@ ENDING = "(?:가요|나요|까요|예요|에요|니까)"
 EITHER_OR = re.compile(rf"아니면|중\s*(?:어느|어떤|무엇)|{ENDING}\s*[,，]?\s+[^?？]*{ENDING}\s*[?？]")
 
 
+# ==============================================================
+# "A 냐 B 냐" 형태의 양자택일 질문인지 판정
+# ==============================================================
 def either_or(question: str) -> bool:
     return bool(EITHER_OR.search(question or ""))
 
@@ -54,6 +57,9 @@ LEGAL_JUDGMENT = re.compile(r"제\s*\d{1,4}(?:\.\d{2})?\s*(?:류|호|부|절)|(?
                             r"|소호|세번|품목\s*번호|통칙|본질적|주\s*제\s*\d+\s*호|해당(?:하|되|합|됩|할|될)", re.I)
 
 
+# ==============================================================
+# 법적 판단(위법·허용 여부)을 묻는 글인지 판정
+# ==============================================================
 def asks_legal_judgment(text: str) -> bool:
     return bool(LEGAL_JUDGMENT.search(text or ""))
 
@@ -64,6 +70,9 @@ def asks_legal_judgment(text: str) -> bool:
 WHOLE_NAME = "전체"
 
 
+# ==============================================================
+# 구성품 이름이 물품 전체를 가리키는지 판정
+# ==============================================================
 def is_whole(component: str) -> bool:
     return re.sub(r"\s+", "", component or "") in ("전체", "세트전체", "물품전체", "제품전체")
 
@@ -77,6 +86,9 @@ ACCESSORY = re.compile(r"(?:(?:보관|수납|운반|휴대|전용)\S{0,3}\s*(?:�
 SOLD_SEPARATELY = re.compile(r"(?:따로|별도로?|각각|낱개로)\s*(?:판매|팔|구매)")
 
 
+# ==============================================================
+# 따로 파는 것이 아닌 부속품을 분류 대상에서 제외
+# ==============================================================
 def drop_accessories(items: list, question: str, name=str) -> list:
     if SOLD_SEPARATELY.search(question or ""):
         return items

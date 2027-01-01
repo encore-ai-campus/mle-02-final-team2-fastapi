@@ -64,6 +64,9 @@ EMPTY_NAME = re.compile(r"(?:기타|그\s*밖의\s*것)?")
 BRACKET = re.compile(r"\s*[(\[][^()\[\]]*(?:제외|제\s*\d+\s*(?:호|류|부))[^()\[\]]*[)\]]")
 
 
+# ==============================================================
+# 분류 경로의 단계별 이름을 조건 목록으로 변환
+# ==============================================================
 def path_conditions(levels: list[tuple[str, str]]) -> list[dict]:
     rows: list[dict] = []
 
@@ -75,6 +78,9 @@ def path_conditions(levels: list[tuple[str, str]]) -> list[dict]:
     return rows
 
 
+# ==============================================================
+# 조건 목록을 줄 단위 글로 연결
+# ==============================================================
 def conditions_text(conditions: list[dict]) -> str:
     return "\n".join(row["text"] for row in conditions)
 
@@ -101,11 +107,17 @@ def known_word(word: str, said: str) -> bool:
     return True
 
 
+# ==============================================================
+# 사용자가 말하지 않은 낱말 목록 추출
+# ==============================================================
 def strange_words(text: str, said: str) -> list[str]:
     squashed: str = said + "\n" + "".join(said.split())  # 띄어쓰기가 달라도 같은 말
     return [word for word in re.findall(r"[가-힣]+|[A-Za-z0-9][A-Za-z0-9.,%~×/\-]*", text) if not known_word(word, squashed)]
 
 
+# ==============================================================
+# 글이 격식체 종결(~니다)로 끝날 수 있는 받침인지 판정
+# ==============================================================
 def formal_end(text: str) -> bool:
     last: str = text.rstrip(" .")[-1:]
     return "가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 == 16  # ㅁ 받침(~임·함·됨·음)
@@ -141,6 +153,9 @@ CHAINED = re.compile(r"[가-힣)]\s(?:중|가운데)(?:에서)?\s|로서의\s") 
 CLAUSE_END = re.compile(r"[,;.]|(?<=[가-힣])(?:고|며|면서)\s")
 
 
+# ==============================================================
+# 품목 설명 문장이 분류 조건에 어긋나는 이유 반환 (문제없으면 빈 글)
+# ==============================================================
 def class_problem(text: str, conditions: list[dict], plain: str) -> str:
     names: str = conditions_text(conditions)
     pieces: list[str] = [piece for piece in re.split(r"[()\n,;]|(?<=[가-힣])(?:고|며)\s", names) if piece.strip()]
@@ -175,6 +190,9 @@ def class_problem(text: str, conditions: list[dict], plain: str) -> str:
 LONG_NAME = 40
 
 
+# ==============================================================
+# 품명의 "과/와" 연결을 "또는"으로 변환
+# ==============================================================
 def either(name: str) -> str:
     return re.sub(r"(?<=[가-힣)])(?<!이)[과와]\s(?=\S)", " 또는 ", name)
 
@@ -186,6 +204,9 @@ def either(name: str) -> str:
 OTHER = re.compile(r"^기타\s*[(\[]")                                             # "기타[막대 모양의 것으로 한정한다]"는 괄호 안의 말로 견줌
 
 
+# ==============================================================
+# 설명 문장에 빠진 상위 분류 조건을 덧붙임
+# ==============================================================
 def with_upper(text: str, conditions: list[dict]) -> str:
     text, last = either(text), conditions[-1]["text"]
     missing: list[str] = [row["text"] for row in conditions[:-1] if row["label"] != "류" and len(row["text"]) <= LONG_NAME
@@ -208,15 +229,24 @@ def with_name(text: str, name: str) -> str:
 ROLE = re.compile(r"[가-힣]로서[\s,]")
 
 
+# ==============================================================
+# 이름 뒤에 받침에 맞는 "로서/으로서" 결합
+# ==============================================================
 def as_role(name: str) -> str:
     last: int = (ord(name[-1]) - 0xAC00) % 28 if "가" <= name[-1] <= "힣" else 0
     return f"{name}{'로서' if last in (0, 8) else '으로서'}"
 
 
+# ==============================================================
+# 조건 글에서 확인이 필요한 낱말 추출
+# ==============================================================
 def condition_words(text: str) -> list[str]:
     return [word for word in re.findall(r"[가-힣]{2,}", text) if not known_word(word, "")]
 
 
+# ==============================================================
+# 사용자 글에 그 낱말이 있는지 판정 (끝 글자 활용 허용)
+# ==============================================================
 def told_word(word: str, text: str) -> bool:
     return word[:max(2, len(word) - 1)] in text                                 # 조사가 달라도 같은 낱말
 
@@ -254,6 +284,9 @@ INNER = r"(?:[^()\[\]]|\([^()\[\]]*\))"                                         
 LIMIT = re.compile(rf"\s*[(\[]({INNER}+?)(?:으로|로)\s*한정{INNER}*[)\]]$")
 
 
+# ==============================================================
+# 조건 이름을 특성(trait)과 종류(kind)로 나눔
+# ==============================================================
 def split_names(names: list[str]) -> tuple[list[str], list[str]]:
     traits: list[str] = []
     kinds: list[str] = []
@@ -347,6 +380,9 @@ def told_already(fact: str, text: str) -> bool:
 SUBJECT = re.compile(r"^(?:물품|품목|제품|품명|형태|종류)(?:의 (?:종류|형태|명칭|이름))?[은는]\s+")
 
 
+# ==============================================================
+# 품목 설명 초안을 분류 조건과 대조해 표시할 행 목록 생성
+# ==============================================================
 def describe(sentences: list[tuple[str, str]], details: dict[str, list[str]], name: str, source: str,
              conditions: list[dict] | None = None, summary: str = "") -> list[dict]:
     plain, negative = said_clauses(source)
@@ -389,13 +425,18 @@ def left_out(rows: list[dict], source: str) -> list[str]:
     return [line for line in dict.fromkeys(said) if len(line) > 2 and not PURPOSE.search(line) and not told_already(line, text)]
 
 
+# ==============================================================
 # 첫 문장이 이미 말한 것뿐인 문장인지: "재질은 폴리에스터 100%임."
+# ==============================================================
 def repeats(text: str, first: str) -> bool:
     marks: list[str] = re.findall(r"[가-힣]{2,}|[A-Za-z0-9.%]+", re.sub(r"^\S+[은는]\s+", "", text.rstrip(" .")))
     marks = [mark[:2] if "가" <= mark[0] <= "힣" else mark for mark in marks if not known_word(mark, "")]
     return bool(marks) and all(mark in first for mark in marks)
 
 
+# ==============================================================
+# 설명 행들의 글을 한 문단으로 연결
+# ==============================================================
 def description_text(rows: list[dict]) -> str:
     return " ".join(row["text"] for row in rows)
 

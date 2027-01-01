@@ -38,6 +38,9 @@ UNRELATED = "품목분류·관세와 관련된 질문에만 답할 수 있어요
 UNANSWERED = "물어보신 내용은 가지고 있는 자료로 정확히 확인하지 못했어요. 아래 세율과 수입 요건을 살펴보시거나 관세청·관세사에게 확인해 주세요."
 
 
+# ==============================================================
+# 후속 질문에 대한 답과 관련 여부
+# ==============================================================
 class FollowAnswer(BaseModel):
     related: bool
     answer: str
@@ -51,10 +54,16 @@ def is_follow_up(choices: ChoiceAnswers | None) -> bool:
     return bool(tree.get("selected") and tree.get("review"))
 
 
+# ==============================================================
+# 후속 질문 차례면 이번에 물은 질문 목록 반환
+# ==============================================================
 def follow_questions(choices: ChoiceAnswers | None) -> list[str]:
     return list((choices or {}).get("turn_questions") or []) if is_follow_up(choices) else []
 
 
+# ==============================================================
+# 이번 차례에 새 사실이나 선택이 들어왔는지 판정
+# ==============================================================
 def has_new_facts(choices: ChoiceAnswers | None) -> bool:
     return bool((choices or {}).get("turn_facts") or (choices or {}).get("turn_changes"))
 
@@ -77,6 +86,9 @@ def needs_new_tree(choices: ChoiceAnswers | None, case: ClassificationCase | Non
     return any(row["verdict"] == "불일치" or row["alternatives"] or row.get("conflicts") for row in rows)
 
 
+# ==============================================================
+# 새 사실로 후보를 다시 만들었다는 안내 문구 생성
+# ==============================================================
 def new_tree_note(before: ClassificationCase, choices: ChoiceAnswers) -> str:
     codes: str = ", ".join(masked_code(code) for code in before["tree"]["selected"].values())
     facts: str = " / ".join(choices.get("turn_facts") or [])
@@ -107,7 +119,9 @@ def follow_context(case: ClassificationCase, facts: list[str], documents: list[d
     return with_history("\n\n".join([*blocks, RATE_NOTES]), case.get("asked") or [])
 
 
+# ==============================================================
 # 고른 번호의 한국 세율 줄. 10자리까지 골랐으면 그 번호의 줄만. 이번 상담에서 조회하지 않았으면 카드처럼 DB 에서 읽음
+# ==============================================================
 def rate_lines(code: str, documents: list[dict]) -> list[str]:
     rates: list[dict] = [rate for doc in documents if doc.get("id") == f"TARIFF:KOR:{code[:6]}"
                          for rate in [*(doc.get("rates") or []), *(doc.get("hidden_rates") or [])] if rate["national_code"].startswith(code)] or korean_rate_rows(code)
@@ -115,6 +129,9 @@ def rate_lines(code: str, documents: list[dict]) -> list[str]:
                               for rate in rates))[:RATE_COUNT]
 
 
+# ==============================================================
+# 고른 번호의 수입 요건 줄 목록
+# ==============================================================
 def requirement_lines(code: str, requirements: dict | None) -> list[str]:
     info: dict = (requirements or {}).get(code[:6]) or {}
 
@@ -124,8 +141,13 @@ def requirement_lines(code: str, requirements: dict | None) -> list[str]:
                               for need in info.get("items") or [] if (need.get("hs_cd") or "").startswith(code))) or ["- 세관장 확인 대상이 아님 (DB 기준)"]
 
 
+# ==============================================================
 # 자료에 없는 세율(%)을 답에 적었는지
+# ==============================================================
 def unknown_rates(answer: str, context: str) -> list[str]:
+    # ==============================================================
+    # 글에서 % 숫자 추출
+    # ==============================================================
     def percents(text: str) -> set[float]:
         return {float(value) for value in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|％|퍼센트)", text)}
     return [f"{value:g}%" for value in sorted(percents(answer) - percents(context))]
@@ -146,6 +168,8 @@ def answer_follow_up(client, context: str, questions: list[str]) -> str:
     return UNANSWERED if unknown_rates(text, f"{context}\n{asked}") or unknown_numbers(text, context) else text
 
 
+# ==============================================================
 # 다음 질문에서 "그거", "그럼"이 무엇인지 알 수 있게 물은 것과 답을 상태에 남김
+# ==============================================================
 def remember_answer(case: ClassificationCase, questions: list[str], answer: str) -> ClassificationCase:
     return case | {"asked": [*(case.get("asked") or []), {"question": " / ".join(questions), "answer": answer}][-ASKED_KEPT:]}

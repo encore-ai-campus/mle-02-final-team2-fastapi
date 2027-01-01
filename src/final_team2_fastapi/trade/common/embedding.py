@@ -29,6 +29,9 @@ FAILED_NOTE = "embed_failed"
 FAILED_NOTICE = "의미 검색을 지금 쓸 수 없어 키워드·그래프 검색 결과만으로 답했습니다."
 
 
+# ==============================================================
+# 임베딩 모델 설정: 이름·모델·차원·저장 위치
+# ==============================================================
 @dataclass(frozen=True)
 class Spec:
     name: str
@@ -45,6 +48,9 @@ SPECS = {
 DEFAULT = "gemma"
 
 
+# ==============================================================
+# 환경 변수로 고른 임베딩 모델 설정 반환
+# ==============================================================
 def spec() -> Spec:
     name = (os.getenv(ENV_MODEL) or DEFAULT).strip().lower()
     if name not in SPECS:
@@ -52,22 +58,34 @@ def spec() -> Spec:
     return SPECS[name]
 
 
+# ==============================================================
+# gemma 문서 입력 형식 적용
+# ==============================================================
 def document_input(title: str | None, body: str) -> str:
     """gemma 문서 입력."""
     return f"title: {' '.join((title or '').split()) or 'none'} | text: {body}"
 
 
+# ==============================================================
+# gemma 질문 입력 형식 적용
+# ==============================================================
 def query_input(text: str) -> str:
     """gemma 질문 입력."""
     return f"task: search result | query: {text}"
 
 
+# ==============================================================
+# 자체 임베딩 서버용 OpenAI 호환 client 생성
+# ==============================================================
 @lru_cache(maxsize=1)
 def gemma_client() -> OpenAI:
     return OpenAI(api_key=os.getenv(ENV_API_KEY) or "none", base_url=os.getenv(ENV_BASE_URL) or DEFAULT_BASE_URL,
                   timeout=30.0, max_retries=1)
 
 
+# ==============================================================
+# 질문 임베딩 생성 (상한 초과·실패면 None)
+# ==============================================================
 def embed_query(openai_client, text: str, add_embedding) -> list[float] | None:
     """
     질문 벡터. 상한을 다 썼거나 임베딩 호출이 실패하면 None 이고, 검색은 키워드·그래프만으로 이어 간다.

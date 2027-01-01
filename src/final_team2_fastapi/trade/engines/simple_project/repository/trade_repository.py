@@ -536,6 +536,9 @@ class TradeRepository:
         return [row["name"] for row in self.select("select_item_names", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),
                                                                              "WORDS_JSON": json.dumps(words, ensure_ascii=False)})] if words else []
 
+    # ==============================================================
+    # 호(4자리) 목록 조회
+    # ==============================================================
     def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
         return self.select("select_hs_headings", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),
                                                   "AS_OF_DATE": as_of or today_text()})                                                    # 날짜 미지정 시 한국 기준 당일을 HS 명칭 유효성에 사용
@@ -577,6 +580,9 @@ class TradeRepository:
         decisions = sorted((row for row in rows if row["row_type"] == "DECISION"), key=lambda row: row["pick_order"])                      # 고른 순서대로 정렬(SQL 도 같은 순서)
         return fused_rows([row for row in rows if row["row_type"] == "CHUNK"]), decisions                                                  # 순위 행과 결정 행을 나눠 반환
 
+    # ==============================================================
+    # 벡터 검색 결과를 (청크 ID, 코사인 유사도)로 반환
+    # ==============================================================
     def search_chunks_by_vector(self, policy: DataUsagePolicy, vector: list[float], document_kind: str,
                                 limit: int) -> list[tuple[str, float]]:
         """[(청크 ID, 코사인 유사도)]. 유사도 = 1 - 코사인 거리. 허용 파일만 거리 계산 대상이다."""

@@ -32,11 +32,17 @@ class Level:
     confirmed: list[str] = field(default_factory=list)                         # 맞는다고 대조한 기록
     conflicts: list[str] = field(default_factory=list)                         # 어긋난다고 대조한 기록
 
+    # ==============================================================
+    # 확인 단계의 상태(충돌·확정·미확정) 반환
+    # ==============================================================
     @property
     def status(self) -> str:
         return CONFLICT if self.conflicts else CONFIRMED if self.confirmed else CHOSEN
 
 
+# ==============================================================
+# 품목번호 하나의 분류 근거 묶음
+# ==============================================================
 @dataclass
 class Basis:
 
@@ -54,11 +60,17 @@ class Basis:
     english: str = ""                                                          # 6자리 영문 품명
 
 
+# ==============================================================
+# 류에 적용되는 통칙·부·류 주의 이름 목록
+# ==============================================================
 def note_units(chapter: str) -> list[str]:
     section = section_of(chapter)
     return ["해석에 관한 통칙 제1호", "해석에 관한 통칙 제6호", *([f"제{section}부 주"] if section else []), f"제{int(chapter)}류 주"]
 
 
+# ==============================================================
+# 이름 몇 개만 따옴표로 나열하고 나머지는 개수로 표시
+# ==============================================================
 def quoted(names: list[str], limit: int = 6) -> str:
     more: str = f" 등 {len(names)}가지" if len(names) > limit else ""
     return ", ".join(f"'{name}'" for name in names[:limit]) + more
@@ -211,6 +223,9 @@ def basis_sections(basis: Basis) -> list[tuple[str, list[str]]]:
             ("출처", basis.sources), ("확보하지 못한 자료", basis.missing)]
 
 
+# ==============================================================
+# 근거의 주 원문을 제목과 줄 목록으로 변환
+# ==============================================================
 def note_sections(basis: Basis) -> list[tuple[str, list[str]]]:
     return [(f"{note['unit']} 원문", note["text"].split("\n")) for note in basis.notes]
 

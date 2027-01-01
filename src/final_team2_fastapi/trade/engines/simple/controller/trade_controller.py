@@ -243,6 +243,9 @@ BRANCH_FAILED = "지금은 답하지 못했어요. 잠시 뒤 다시 물어봐 �
 BRANCH_UNKNOWN_NUMBER = "자료에서 확인되지 않는 번호가 섞여 있어 답을 보여 드리지 않았어요. 사전심사나 전문가 확인을 권해요."
 
 
+# ==============================================================
+# 후보 트리에서 이어 묻는 질문에 답함
+# ==============================================================
 @trace_branch
 def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> BranchReply:
     load_project_environment()
@@ -281,6 +284,9 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
             logger.info("가지 질문 실행: %.3fs", perf_counter() - started)
 
 
+# ==============================================================
+# 품목분류 질문 한 건 처리 (검색 전용·상담 이어가기 지원)
+# ==============================================================
 @logged_request(LOG_PROJECT, LOG_MODULE, "RAG")
 @trace_request
 def answer_trade_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress,

@@ -2,8 +2,11 @@
 # 화면에 그대로 보여도 되는 코드와 문구를 가진 오류
 # ==============================================================
 class ApiError(Exception):
+    # ==============================================================
+    # HTTP 상태, 고정 코드, 사용자 문구를 보관
+    # ==============================================================
     def __init__(self, status_code: int, code: str, message: str) -> None:
-        super().__init__(code)
-        self.status_code = status_code
-        self.code = code
-        self.message = message
+        super().__init__(code)                                              # 예외 문구는 코드
+        self.status_code = status_code                                      # 응답 상태 코드
+        self.code = code                                                    # 오류 코드
+        self.message = message                                              # 사용자 문구
