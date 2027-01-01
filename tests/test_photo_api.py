@@ -170,3 +170,21 @@ def test_exif_orientation_is_applied():
     buffer = io.BytesIO()
     Image.new("RGB", (600, 400), "white").save(buffer, "JPEG", exif=exif)
     assert Image.open(io.BytesIO(photo_reader.tiles(buffer.getvalue())[0])).size == (400, 600)
+
+
+def test_label_product_name_wins_over_logo():
+    view = photo_reader.parse(reply({"logoName": "통아몬드", "productName": "통아몬드 캔디"})[0])
+    assert [(field.name, field.value, field.basis) for field in view.fields] == [("productName", "통아몬드 캔디", "READ")]
+
+
+def test_logo_alone_is_a_guessed_product_name():
+    view = photo_reader.parse(reply({"logoName": "Werther's"})[0])
+    assert [(field.name, field.value, field.basis) for field in view.fields] == [("productName", "Werther's", "GUESS")]
+
+
+@pytest.mark.parametrize("read, merged", [
+    ("백설탕, 식물성유지, 백설탕, 식물성유지(경화유)", "백설탕, 식물성유지(경화유)"),
+    ("백설탕, 당코팅 아몬드(아몬드, 백설탕, 물엿), 물엿", "백설탕, 당코팅 아몬드(아몬드, 백설탕, 물엿), 물엿"),
+    ("설탕 , 우유,, 설 탕", "설탕, 우유")])
+def test_repeated_ingredients_are_merged_outside_brackets(read, merged):
+    assert photo_reader.merge_repeats(read) == merged
