@@ -1,5 +1,32 @@
 # mle-02-final-team2-fastapi
-MLE 2기 최종 프로젝트 2팀 AI 서버 (Python FastAPI)
+MLE 2기 최종 프로젝트 2팀의 AI 서버 (Python FastAPI). 품목분류 질문을 받아 근거를 검색하고 LLM 으로 답을 만든다.
+
+## 구조
+
+```mermaid
+flowchart LR
+    V["Vue 화면<br/>frontend"] -->|REST + 자체 JWT| S["Spring Boot<br/>backend"]
+    S -->|내부 토큰| F["FastAPI<br/>fastapi (이 저장소)"]
+    F --> D[("Oracle / Neo4j")]
+    F --> E["임베딩 서버"]
+    F --> L["LLM"]
+```
+
+이 서버는 백엔드만 부른다.
+
+## 폴더 구조
+
+```
+src/final_team2_fastapi/
+  router/      HTTP 경로
+  service/     작업 큐, LLM 선택, 응답 변환
+  schemas/     요청·응답 모델
+  trade/       품목분류 엔진 (common, _shared, engines)
+tests/         pytest
+tools/         벡터 적재 도구
+database/      컬럼·인덱스 DDL
+docs/          주석 가이드와 보고서
+```
 
 
 ## 실행
@@ -36,8 +63,6 @@ uv run pytest -q
 ### 메모리가 작은 서버
 
 `TRADE_KIWI_PROFILE=lite` 는 Kiwi 의 추가 사전·오타 사전을 끄고 작업 스레드를 1개만 쓴다. 골든셋 키워드 검색 상위 10건은 기본 설정과 같았고, 색인 생성은 느려진다. 메모리가 넉넉한 장비에서는 `full`(기본)을 쓴다.
-
-서버 서비스 설정 예시는 [deploy/team2-ai.service](deploy/team2-ai.service) 다.
 
 ## 검색 임베딩
 
@@ -97,3 +122,29 @@ API 를 바꾸면 명세를 다시 만든다.
 ```bash
 uv run python -c "import json,pathlib; from final_team2_fastapi.main import app; pathlib.Path('openapi.json').write_text(json.dumps(app.openapi(),ensure_ascii=False,indent=2)+chr(10),encoding='utf-8',newline=chr(10))"
 ```
+
+## 환경 변수
+
+값은 `.env` 에만 적고 저장소에 올리지 않는다. 전체 목록과 설명은 `.env.example` 을 본다.
+
+| 묶음 | 이름 |
+|---|---|
+| 서버 | `APP_HOST`, `APP_PORT`, `TRADE_INTERNAL_TOKEN`, `TRADE_WARM_UP` |
+| 엔진과 LLM | `TRADE_ENGINE`, `TRADE_LLM_PROVIDER`, `TRADE_LLM_FALLBACK_OPENAI`, `HYEMI_API_KEY`, `HYEMI_BASE_URL`, `HYEMI_MODEL`, `OPENAI_API_KEY` |
+| 임베딩 | `TRADE_EMBEDDING_MODEL`, `TRADE_EMBEDDING_BASE_URL`, `TRADE_EMBEDDING_API_KEY` |
+| 사용량 상한 | `TRADE_OPENAI_CHAT_DAILY_LIMIT`, `TRADE_OPENAI_CHAT_USER_DAILY_LIMIT`, `TRADE_OPENAI_EMBED_DAILY_LIMIT`, `TRADE_USAGE_FILE` |
+| Oracle | `ORACLE_USER`, `ORACLE_PASSWORD`, `ORACLE_DSN`, `ORACLE_WALLET_LOCATION`, `ORACLE_WALLET_PASSWORD` |
+| Neo4j | `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` |
+| 기타 | `TRADE_KIWI_PROFILE` |
+
+## 테스트
+
+```bash
+uv run pytest -q
+```
+
+엔진, LLM, DB 는 대역으로 바꿔 외부 호출 없이 실행한다.
+
+## 배포
+
+배포는 Jenkins 에서 수동으로 실행한다. `main` 에 병합해도 자동으로 배포되지 않는다.
