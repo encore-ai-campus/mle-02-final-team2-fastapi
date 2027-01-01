@@ -44,19 +44,19 @@ from .query_logger import DEFAULT_SENSITIVE_KEYS, QueryLogger, is_numeric_sequen
 from .query_session import QuerySession
 
 # 공통 SQL logger(<common 패키지>.sql)의 하위 logger라서 attach_query_log_handlers() 로 켠 SQL 로그 설정을 그대로 따른다.
-# (아카이브 개선 2026-11-28: 다른 프로젝트 이름 "car_search_rag.sql.oracle" 하드코딩 제거)
+# (2026-11-28 개선: 다른 프로젝트 이름 "car_search_rag.sql.oracle" 하드코딩 제거)
 logger = logging.getLogger(f"{SQL_LOGGER_NAME}.oracle")
 
 REQUIRED_ENV_NAMES: tuple[str, ...] = ("ORACLE_USER", "ORACLE_PASSWORD", "ORACLE_DSN")
 WALLET_PEM_FILE = "ewallet.pem"                                                                                                          # Thin 모드가 읽는 Wallet 파일(cwallet.sso는 Thick 모드 전용)
 TNSNAMES_FILE = "tnsnames.ora"
-# 아카이브 표준(2026-11-28): Mapper 기본 확장자는 .sql (Repository 와 같은 이름·같은 폴더).
+# 공통 코드 기준(2026-11-28): Mapper 기본 확장자는 .sql (Repository 와 같은 이름·같은 폴더).
 # 기존 프로젝트 사본은 mapper_suffix=".oracle" 로 그대로 쓸 수 있다.
 # PostgresDbSession도 *.sql 을 재귀 검색하므로 한 mapper_root에는 한 DB의 mapper만 둔다.
 DEFAULT_MAPPER_SUFFIX = ".sql"
 LEGACY_MAPPER_SUFFIX = ".oracle"
 MAPPER_SUFFIX = DEFAULT_MAPPER_SUFFIX                                                                                                    # 하위 호환용 이름(기본 확장자)
-# 명시적 VECTOR 바인드에서 Python list/tuple 을 바꿀 array 형식(FLOAT32). 아카이브 임베딩 컬럼은 VECTOR(1536, FLOAT32).
+# 명시적 VECTOR 바인드에서 Python list/tuple 을 바꿀 array 형식(FLOAT32). 기존 임베딩 컬럼은 VECTOR(1536, FLOAT32).
 VECTOR_ARRAY_TYPECODE = "f"
 # python-oracledb 가 VECTOR 로 바인드하는 array.array 형식: FLOAT32 / FLOAT64 / INT8 / BINARY
 VECTOR_ARRAY_TYPECODES = frozenset({"f", "d", "b", "B"})
@@ -1034,7 +1034,7 @@ class OracleDbSession(QuerySession):
     # python-oracledb 는 Python list 를 VECTOR 가 아니라 일반 배열로 해석하므로, VECTOR 컬럼·함수에 넘길 값은
     # array.array 로 바꾸고 cursor.setinputsizes(NAME=DB_TYPE_VECTOR) 로 형식을 지정한다.
     # 프로토타입 Oracle 전환본은 키 이름에 VECTOR/EMBEDDING 이 들어가면 변환했지만, 이름이 우연히 겹치는 것을
-    # 막기 위해 아카이브는 vector_keys 로 이름을 명시하거나 array.array 값을 직접 넘긴 경우만 변환한다.
+    # 막기 위해 이 공통 코드는 vector_keys 로 이름을 명시하거나 array.array 값을 직접 넘긴 경우만 변환한다.
     # endregion
     # ==============================================================
     # VECTOR 바인딩 값을 array 로 바꾸고 key 목록 반환
