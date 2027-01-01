@@ -63,7 +63,7 @@ sequenceDiagram
 
 ### 질문에 답하기
 
-아래 그림은 기본 엔진(품목분류를 하는 코드 묶음)의 단계를 단순화한 것입니다.
+아래 그림은 기본 엔진(품목분류를 하는 코드 묶음)의 단계를 단순화한 것입니다. 그림의 **벡터** 검색은 글의 뜻이 비슷한 자료를 찾는 방식이고, 이때 쓰는 **임베딩**은 글의 뜻을 숫자 목록으로 바꾼 것입니다.
 
 ```mermaid
 flowchart LR
@@ -115,7 +115,13 @@ flowchart LR
 
 ## 폴더 구조
 
-소스 코드는 `src/final_team2_fastapi/` 아래에 있습니다. 아래는 전체 모습이고, 이어서 폴더를 하나씩 설명합니다.
+소스 코드는 `src/final_team2_fastapi/` 아래에 있습니다. 아래는 전체 모습이고, 이어서 폴더를 하나씩 설명합니다. 그림에 나오는 말은 다음과 같습니다.
+
+- **HTTP**: 웹에서 요청과 응답을 주고받는 통신 규칙입니다.
+- **큐**: 처리할 작업을 차례대로 세워 두는 대기 줄입니다.
+- **pytest**: Python 코드를 자동으로 시험하는 도구입니다.
+- **적재**: 자료를 데이터베이스에 넣는 일입니다.
+- **SQL**: 데이터베이스에 저장이나 조회를 시키는 언어입니다.
 
 ```
 src/final_team2_fastapi/
@@ -143,7 +149,7 @@ docs/          주석 가이드와 보고서
 | `trade_router.py` | 질문, 작업 조회, 사진, 출처, 사용량 API 입니다 |
 | `health_router.py` | `GET /health` 상태 확인입니다 |
 
-**다른 폴더와의 연결:** 요청과 응답의 모양은 `schemas`, 실제 처리는 `service` 가 맡습니다. 내부 토큰 확인은 라우터에 오기 전에 `service/internal_auth.py` 가 합니다.
+**다른 폴더와의 연결:** 요청과 응답의 모양은 `schemas`, 실제 처리는 `service` 가 맡습니다. 내부 토큰 확인은 라우터(주소별로 요청을 받는 코드)에 오기 전에 `service/internal_auth.py` 가 합니다.
 
 요청은 다음 순서로 지나갑니다.
 
@@ -238,6 +244,8 @@ docs/          주석 가이드와 보고서
 | `project/` | `simple_project`, `simple_project_graph` | 검사를 포함한 분석·검색·근거 등급, 안전 검사 |
 | `graph_basic_graph/` | `simple_graph`, `simple_project_graph` | 그래프 자료형 |
 
+`_shared` 안에서 자주 보게 되는 주요 파일은 아래와 같습니다.
+
 | 주요 파일 | 역할 |
 |---|---|
 | `all/service/trade_classification_stage_service.py` | 류 → 호 → 소호 → 10자리 단계 전환을 정합니다 |
@@ -249,7 +257,7 @@ docs/          주석 가이드와 보고서
 
 ### trade/common: DB 접속, 임베딩, 사용량, 로그
 
-엔진과 관계없이 쓰는 바탕 코드입니다. 임베딩은 글의 뜻을 숫자 목록으로 바꾼 것입니다.
+엔진과 관계없이 쓰는 바탕 코드입니다.
 
 | 파일 | 역할 |
 |---|---|
@@ -282,7 +290,7 @@ docs/          주석 가이드와 보고서
 
 ```bash
 uv sync --locked
-cp .env.example .env    # 값 채우기. TRADE_INTERNAL_TOKEN 은 32자 이상
+cp .env.example .env    # 값을 채웁니다. TRADE_INTERNAL_TOKEN 은 32자 이상이어야 합니다
 uv run --env-file .env mle-02-final-team2-fastapi
 # 확인: http://127.0.0.1:8000/health
 ```
@@ -307,7 +315,7 @@ uv run --env-file .env mle-02-final-team2-fastapi
 | 이름 | 용도 | 값을 받는 곳 | 가짜 예시 | 없으면 |
 |---|---|---|---|---|
 | `TRADE_INTERNAL_TOKEN` | backend 확인 | 팀장. 로컬은 직접 만들어 backend 와 같게 합니다 | `<32자 이상 임의 문자열>` | 서버가 뜨지 않습니다 |
-| `APP_HOST`, `APP_PORT` | 서버가 받는 주소와 포트 | 기본값 | `127.0.0.1`, `8000` | 예시의 값을 씁니다 |
+| `APP_HOST`, `APP_PORT` | 서버가 받는 주소와 포트 | 기본값 | `127.0.0.1`, `8000` | `127.0.0.1` 과 `8000` 을 씁니다 |
 | `TRADE_ENGINE` | 엔진 선택 | 기본값 | `simple_project_graph` | 기본 엔진을 씁니다 |
 | `TRADE_LLM_PROVIDER` | 답변 LLM 종류 | 기본값 | `local` | `local`(자체 서버)입니다 |
 | `TRADE_LLM_FALLBACK_OPENAI` | 자체 서버가 꺼지면 OpenAI 사용 | 팀장에게 확인 | `false` | 넘기지 않습니다 |
@@ -317,7 +325,7 @@ uv run --env-file .env mle-02-final-team2-fastapi
 | `TRADE_EMBEDDING_MODEL` | 임베딩 모델 | 기본값 | `gemma` | `gemma` 입니다 |
 | `TRADE_EMBEDDING_BASE_URL`, `TRADE_EMBEDDING_API_KEY` | 임베딩 서버 접속 | 로컬은 비워 둡니다 | `http://127.0.0.1:8091/v1`, `<키>` | 로컬 기본 주소를 씁니다 |
 | `TRADE_OPENAI_EMBED_DAILY_LIMIT` | OpenAI 임베딩 하루 상한 | 기본값 | `1000` | `1000` 입니다 |
-| `TRADE_KIWI_PROFILE` | 형태소 분석기 크기 | 기본값 | `full` | `full` 입니다. 메모리가 작으면 `lite` |
+| `TRADE_KIWI_PROFILE` | 형태소 분석기 크기 | 기본값 | `full` | `full` 입니다. 메모리가 작으면 `lite` 를 적습니다 |
 | `TRADE_WARM_UP` | 시작할 때 색인 올리기 | 기본값 | `false` | 첫 질문 때 올립니다 |
 | `TRADE_OPENAI_CHAT_INPUT_USD_PER_1M` 등 단가 3개 | 예상 비용 계산 | `.env.example` | `0.00` | 비용이 unknown 으로 남습니다 |
 | `TRADE_MLFLOW_ENABLED`, `LANGFUSE_TRACING_ENABLED` | 실행 추적 도구 | 기본값(끔) | `0`, `false` | 추적 설정이 없으면 기록을 보내지 않습니다 |
