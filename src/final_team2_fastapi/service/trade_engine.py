@@ -3,6 +3,7 @@
 import importlib                                                                                                        # 엔진 모듈 동적 import
 import inspect                                                                                                          # 함수가 받는 인자 확인
 import os                                                                                                               # 환경 변수
+import re                                                                                                               # 남은 근거 표시 지우기
 from typing import Any                                                                                                  # 자유 형식 타입
 
 from pydantic.alias_generators import to_camel                                                                          # snake_case -> camelCase 변환
@@ -133,6 +134,22 @@ def _camel(value: Any) -> Any:
 
 
 # ==============================================================
+# 답변의 근거 ID([RULE:30] 등)를 출처명으로 바꿈. 근거 목록에 없는 ID 는 지움
+# ==============================================================
+LEFT_TAG = re.compile(r"[ \t]*\[\s*(?:CASE|RULE|TARIFF):[^\[\]]*\]")                                                        # 바꾸지 못하고 남은 내부 표시
+
+
+def _readable(answer: str | None, documents: list) -> str | None:
+    if not answer:
+        return answer
+    service = importlib.import_module(f"final_team2_fastapi.trade.engines.{engine_name()}.service.trade_answer_service")
+    if replace := getattr(service, "readable_answer", None):                                                            # 치환 함수가 있는 엔진만
+        named = [doc for doc in documents if doc.get("kind") != "case" or doc.get("decision")]                           # 이름을 만들 수 있는 문서만
+        answer = replace(answer, named)
+    return LEFT_TAG.sub("", answer)
+
+
+# ==============================================================
 # 엔진 결과를 API 응답 모델로 변환
 # ==============================================================
 def to_view(result: dict) -> TradeResultView:
@@ -147,7 +164,7 @@ def to_view(result: dict) -> TradeResultView:
     asking = any(item.status == "ASKING" for item in items)                                                             # 번호 선택을 기다리는지
     reviews = (case.get("tree") or {}).get("review") or []                                                              # 고른 번호의 검토 결과
     documents = result.get("documents") or []                                                                           # 근거 문서
-    answer = result.get("answer")                                                                                       # 답변 본문
+    answer = _readable(result.get("answer"), documents)                                                                 # 답변 본문 (내부 근거 ID 는 보이지 않게)
     if result.get("status") == "ANSWERED":                                                                              # 답한 경우에만
         answer = tariff_view.with_rates(answer, case.get("items") or [], documents)                                     # 한국 세율 덧붙임
     evidence = [tariff_view.evidence_view(doc) for doc in documents]                                                    # 응답용 근거
