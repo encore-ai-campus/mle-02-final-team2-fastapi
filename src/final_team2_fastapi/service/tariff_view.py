@@ -29,10 +29,11 @@ def _digits(code: object) -> str:
 def evidence_view(doc: dict) -> dict:
     view = {key: doc.get(key) for key in ("id", "kind", "title", "locator")}                                       # 모든 근거의 공통 항목
     if doc.get("kind") != "tariff":                                                                                # 관세율이 아니면
-        return view                                                                                                # 공통 항목만
+        return view | {"text": doc.get("text")}                                                                    # 공통 항목과 검색한 원문
     return view | {                                                                                                # 관세율 근거는 세율 정보 추가
         "fallbackYear": doc.get("fallback_year"),
         "territory": str(doc.get("id", "")).split(":")[1],                                                         # ID 의 두 번째 칸이 관세 영역
+        "territoryName": doc.get("territory_name"),                                                                # 관세 영역 표시 이름
         "sourceAsOf": _date(doc.get("source_as_of")),
         "rates": [{"nationalCode": rate.get("national_code"), "nationalName": rate.get("national_name"),           # 세율 행을 camelCase 로
                    "rateKind": rate.get("rate_kind"), "rateKindName": rate.get("rate_kind_name"),

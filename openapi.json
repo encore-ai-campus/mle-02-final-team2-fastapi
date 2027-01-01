@@ -825,6 +825,18 @@
             "type": "array",
             "title": "고른 번호의 검토 결과"
           },
+          "tree": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "번호 고르기 트리. items[{id, name, selected, hints, nodes[{key, code, label, pick, hints, children}]}]"
+          },
           "hsCandidates": {
             "items": {
               "additionalProperties": true,
@@ -839,7 +851,7 @@
               "type": "object"
             },
             "type": "array",
-            "title": "근거. kind 가 tariff 면 territory, sourceAsOf, rates(세율 행) 포함"
+            "title": "근거. kind 가 tariff 면 territory, territoryName, sourceAsOf, rates(세율 행), 아니면 text(원문) 포함"
           },
           "nationalCodes": {
             "items": {

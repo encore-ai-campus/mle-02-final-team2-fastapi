@@ -48,7 +48,7 @@ def fake_result(question, llm, previous, facts, progress, selected=None):
             "classification": {"questions": [] if previous else [{"id": "q1", "yes_fact": "네"}],
                                "items": [{"item_id": "I1", "name": "이어폰", "stage": "NATIONAL",
                                           "status": "DONE" if previous else "ASKING"}],
-                               "tree": {"nodes": [{"code": "8518", "parent": "85", "component": "I1"},
+                               "tree": {"nodes": [{"code": "8518", "parent": "85", "component": "I1", "name": "헤드폰"},
                                                   {"code": "851830", "parent": "8518", "component": "I1", "name": "이어폰"}]}},
             "documents": [{"id": "d1", "kind": "case", "title": "제목", "text": "본문", "locator": "p1"}],
             "national_codes": {"851830": [{"code": "8518300000", "name": "이어폰"}]}}
@@ -82,7 +82,7 @@ def test_job_result_and_follow_up(client, monkeypatch):
     assert first["result"]["needsMoreFacts"] is True
     assert first["result"]["questions"] == [{"id": "q1", "yesFact": "네"}]
     assert first["result"]["nationalCodes"] == [{"hs6": "851830", "codes": [{"code": "8518300000", "name": "이어폰"}]}]
-    assert "text" not in first["result"]["evidence"][0]
+    assert first["result"]["evidence"][0]["text"] == "본문"
 
     body = {"question": "무선이에요", "previousJobId": first["jobId"]}                                                      # 앞 작업에 대한 답
     second = wait_done(client, client.post(JOBS, json=body, headers=HEADERS).json()["data"]["jobId"])
