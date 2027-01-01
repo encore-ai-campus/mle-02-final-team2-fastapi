@@ -201,6 +201,9 @@ class TradeRepository:
     # ==============================================================
     _session: Neo4jDbSession | None                                                                                                       # 첫 조회에서 만든 Mapper 래퍼
 
+    # ==============================================================
+    # Neo4j 세션을 처음 쓸 때 만들도록 초기화
+    # ==============================================================
     def __init__(self) -> None:
         self._session: Neo4jDbSession | None = None                                                                                       # 첫 조회 전에는 Driver 를 만들지 않음
 
@@ -320,12 +323,18 @@ class TradeRepository:
     def territories(self) -> dict[str, str]:
         return {row["territory_code"]: row["name_ko"] or row["name_en"] for row in self.select("select_territories")}
 
+    # ==============================================================
+    # 출처 key 별 이름·제공처·주소 조회
+    # ==============================================================
     @cached_property
     def sources(self) -> dict[str, SourceInfo]:
         return {row["source_key"]: {"title": row["source_title"], "provider": row["provider_name"],
                                     "url": row["source_url"], "notice": row["display_notice"]}
                 for row in self.select("select_sources")}
 
+    # ==============================================================
+    # 출처 정보에 개별 주소를 덧붙여 반환
+    # ==============================================================
     def source(self, key: str, url: str | None = None) -> SourceInfo:
         source = self.sources.get(key, {"title": key, "provider": None, "url": None, "notice": None})                                     # 미등록 출처도 식별 키로 표시
         return {**source, "url": url or source["url"]}                                                                                    # 문서 고유 URL 이 있으면 우선
@@ -336,6 +345,9 @@ class TradeRepository:
     def load_policy(self) -> DataUsagePolicy:
         return DataUsagePolicy(self.select("select_usage_policy"))
 
+    # ==============================================================
+    # 관세 영역별 세율 원천 파일 ID 반환
+    # ==============================================================
     def tariff_artifacts(self, territories: list[str]) -> dict[str, list[str]]:
         """{관세 영역: 관세율 원천 파일 ID}. 원천이 없는 영역은 빈 목록이다."""
         found: dict[str, list[str]] = {code: [] for code in territories}                                                                  # 행이 없어도 요청 영역 키를 유지
@@ -344,6 +356,9 @@ class TradeRepository:
             found[row["territory_code"]].append(row["source_artifact_id"])
         return found
 
+    # ==============================================================
+    # 기준일에 세율을 쓸 수 있는 영역 코드
+    # ==============================================================
     def supported_territories(self, policy: DataUsagePolicy, as_of: str | None = None) -> set[str]:
         """기준일에 관세율을 쓸 수 있는 관세 영역 코드."""
         date_value = as_of or today_text()                                                                                                # 기준일 미지정 시 한국 시간 오늘
@@ -357,14 +372,23 @@ class TradeRepository:
         return self.select("select_chunks", {"case_ids": policy.allowed(CLSF_DECISION, RAG_PATH),                                         # 사례 검색에 허용된 원천
                                              "rule_ids": policy.allowed(RULE_DOC, RAG_PATH)})                                             # 해석 규정 검색에 허용된 원천
 
+    # ==============================================================
+    # 낱말이 들어 있는 품목분류명 검색
+    # ==============================================================
     def item_names(self, policy: DataUsagePolicy, words: list[str]) -> list[str]:
         """말이 들어 있는 품목분류명. 찾을 말이 없으면 DB 를 부르지 않음."""
         return [row["name"] for row in self.select("select_item_names", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "words": words})] if words else []
 
+    # ==============================================================
+    # 호(4자리) 목록 조회
+    # ==============================================================
     def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
         return self.select("select_hs_headings", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH),                            # 정책 허용 품명 파일
                                                   "as_of_date": as_of or today_text()})
 
+    # ==============================================================
+    # 벡터 검색 결과를 (청크 ID, 코사인 유사도)로 반환
+    # ==============================================================
     def search_chunks_by_vector(self, policy: DataUsagePolicy, vector: list[float], document_kind: str,
                                 limit: int) -> list[tuple[str, float]]:
         """[(청크 ID, 코사인 유사도)]. Neo4j 점수 (1 + 코사인) / 2 를 코사인 유사도로 되돌린다. 허용 파일만 대상이다."""
@@ -374,6 +398,9 @@ class TradeRepository:
                             "artifact_ids": policy.allowed(data_kind, RAG_PATH, EMBEDDING_PATH)})
         return [(row["chunk_id"], 2.0 * float(row["score"]) - 1.0) for row in rows]
 
+    # ==============================================================
+    # 사례 번호로 분류 사례 ID 조회
+    # ==============================================================
     def decision_ids_by_entry(self, policy: DataUsagePolicy, entries: list[int]) -> list[str]:
         if not entries:                                                                                                                   # 연번이 없으면 조회하지 않음
             return []
@@ -516,6 +543,9 @@ class TradeRepository:
             rates.sort(key=lambda rate: (rate["national_code_raw"], rate["agreement_label"] or "", rate["rate_kind_code"] or "", rate["tariff_entry_id"]))
         return grouped
 
+    # ==============================================================
+    # 영역·6자리의 세율 행 조회
+    # ==============================================================
     def rates(self, policy: DataUsagePolicy, territory: str, hs6: str) -> list[TariffRateRow]:
         return self.rates_for(policy, [territory], [hs6]).get((territory, hs6), [])
 

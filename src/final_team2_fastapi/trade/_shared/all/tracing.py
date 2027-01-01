@@ -189,6 +189,9 @@ def note_result(result: dict, answer_llm: str) -> None:
                       candidates=[row["hs6"] for row in result.get("hs_candidates") or []])
 
 
+# ==============================================================
+# Trace ID 로 추적 도구 이름 판정
+# ==============================================================
 def trace_tool(trace_id: str | None) -> str:
     return "MLflow" if (trace_id or "").startswith(mlflow_trace.TRACE_PREFIX) else "Langfuse"
 

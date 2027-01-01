@@ -63,6 +63,9 @@ def full_code(national: str | None) -> str:
 #   "제3924호"처럼 관세율표 호의 이름을 부르는 말과 따옴표 안의 원문은 바꾸지 않음
 # ==============================================================
 def mask_text(text: str, digits: int) -> str:
+    # ==============================================================
+    # 답 한 조각의 품목번호를 허용 자릿수까지만 남기고 가림
+    # ==============================================================
     def mask(part: str) -> str:
         limit: int = 10 if QUOTED.search(part) else digits
         shorten = lambda found: masked_code("".join(piece or "" for piece in found.groups())[:limit])

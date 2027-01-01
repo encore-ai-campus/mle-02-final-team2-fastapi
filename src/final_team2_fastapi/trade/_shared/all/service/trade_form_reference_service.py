@@ -14,6 +14,9 @@ RULE_KIND = "CLASSIFICATION_RULE"                                              #
 CLIP_URL = "https://unipass.customs.go.kr/clip/hsinfosrch/"                    # 관세법령정보포털 품목 조회
 
 
+# ==============================================================
+# 공백을 모두 제거
+# ==============================================================
 def squash(text: str) -> str:
     return "".join((text or "").split())
 
@@ -72,7 +75,9 @@ def load_reference(units: list[str], hs6: str) -> dict | None:
         return None
 
 
+# ==============================================================
 # 실패를 구분해야 하는 화면은 예외를 그대로 받는 이 함수를 씀
+# ==============================================================
 def read_reference(units: list[str], hs6: str) -> dict:
     found: dict = load_all()
     notes: list[dict] = []
@@ -95,6 +100,9 @@ def read_reference(units: list[str], hs6: str) -> dict:
 STANDARD_SOURCE = "관세청, 관세청 표준품명 20260101, 공공데이터포털 (공공누리 제1유형: 출처표시)"
 
 
+# ==============================================================
+# 표준 품명·규격을 DB 에서 조회 (결과 캐시)
+# ==============================================================
 @lru_cache(maxsize=256)
 def read_standard_items(code: str) -> tuple[dict, ...]:
     repository = TradeRepository()
@@ -113,6 +121,9 @@ def read_standard_items(code: str) -> tuple[dict, ...]:
     return tuple(item | {"specs": [{"name": name, "values": values} for (_, name), values in item["specs"].items()]} for item in items.values())
 
 
+# ==============================================================
+# 10자리 번호의 표준 품명 목록 (조회 실패는 빈 목록)
+# ==============================================================
 def standard_items(code: str) -> list[dict]:
     if len(code) != 10:
         return []
@@ -139,6 +150,9 @@ def read_korean_rates(code: str) -> tuple[dict, ...]:
     return tuple(row for row in rows if len(code) < 10 or row["national_code"] == code)
 
 
+# ==============================================================
+# 번호의 한국 세율 행 조회 (조회 실패는 빈 목록)
+# ==============================================================
 def korean_rate_rows(code: str) -> list[dict]:
     if len(code) < 6:
         return []
@@ -149,6 +163,9 @@ def korean_rate_rows(code: str) -> list[dict]:
         return []
 
 
+# ==============================================================
+# 표준 품명의 규격 이름 목록 (중복 제거)
+# ==============================================================
 def spec_names(items: list[dict]) -> list[str]:
     return list(dict.fromkeys(spec["name"] for item in items for spec in item["specs"]))
 
@@ -167,6 +184,9 @@ def standard_questions(items: list[dict]) -> list[str]:
     return asks
 
 
+# ==============================================================
+# 표준 품명과 규격을 표시할 줄 목록 생성
+# ==============================================================
 def standard_lines(items: list[dict]) -> list[str]:
     lines: list[str] = []
 

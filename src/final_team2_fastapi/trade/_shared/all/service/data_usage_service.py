@@ -162,6 +162,9 @@ class DataUsagePolicy:
             return None
         return max(years)
 
+    # ==============================================================
+    # 한국 관세율 자료의 기준일 반환 (없으면 None)
+    # ==============================================================
     def korean_tariff_as_of(self, artifact: str) -> str | None:
         row = self.entries.get((artifact, TARIFF_RATE))                                                         # 해당 파일의 관세율 정책에서 적용 연도를 찾음
         return KR_TARIFF_PUBLISHED_AS_OF.get(row["release_key"]) if row else None                               # 확인된 연도 매핑만 반환하고 다른 판본 날짜를 임의 생성하지 않음
@@ -215,11 +218,17 @@ def tariff_restriction(name: str, territory: str, reason: str, as_of: str, years
     return {"territory": territory, "reason": reason, "message": message}                                       # 화면이 영역·사유 코드·안내문을 같은 구조로 처리하게 반환
 
 
+# ==============================================================
+# 이전 연도 세율을 대신 쓸 때의 안내 문구 생성
+# ==============================================================
 def fallback_notice(requested_year: str, data_year: str) -> str:
     return (f"{requested_year}년 세율 자료 반영 전, {data_year}년 기준입니다. "
             "새해에 바뀐 세율은 반영되지 않았으니 신고 전에 확인하세요.")
 
 
+# ==============================================================
+# 이전 연도 자료로 만든 관세율 근거에 연도와 안내 표시
+# ==============================================================
 def mark_fallback(document: dict, rate: dict) -> None:
     """이전 연도 자료로 만든 관세율 근거에 연도와 안내를 남긴다."""
     if year := rate.get("fallback_year"):
@@ -228,6 +237,9 @@ def mark_fallback(document: dict, rate: dict) -> None:
         document["text"] += "\n" + fallback_notice(rate["requested_year"], year)
 
 
+# ==============================================================
+# 새 연도 자료가 없는 영역은 이전 연도 말일 기준으로 읽어 반환
+# ==============================================================
 def read_with_fallback(policy: "DataUsagePolicy", artifacts: dict[str, list[str]], as_of: str, read) -> dict:
     """read(영역 목록, 날짜)로 세율을 읽는다. 새 연도 자료가 없는 영역은 이전 연도 말일 기준으로 읽고 표시한다."""
     groups: dict[str | None, list[str]] = {}

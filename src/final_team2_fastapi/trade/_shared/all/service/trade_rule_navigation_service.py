@@ -83,6 +83,9 @@ class ChapterPick(BaseModel):
     reason: str = Field(default="", description="고른 이유")                                                                   # 류 이름에 비춘 이유
 
 
+# ==============================================================
+# 고른 류 목록
+# ==============================================================
 class ChapterSelection(BaseModel):
     chapters: list[ChapterPick] = Field(default_factory=list)                                                              # 가능성 순서의 류 목록
 
@@ -97,6 +100,9 @@ class NoteCheck(BaseModel):
     moved_to: str = Field(default="", description="주가 가리키는 류 2자리")                                                         # 이동할 류
 
 
+# ==============================================================
+# 고른 호 하나: 번호·이유·근거 인용
+# ==============================================================
 class HeadingPick(BaseModel):
     heading: str = Field(description="호 4자리")                                                                              # 고른 호 번호
     component: str = Field(default="", description="구성품 이름")                                                               # 해당 구성품
@@ -105,6 +111,9 @@ class HeadingPick(BaseModel):
     quote: str = Field(default="", description="호 이름에서 인용한 말")                                                             # 호 이름 인용
 
 
+# ==============================================================
+# 예/아니요로 답하는 사실 질문
+# ==============================================================
 class QuestionPick(BaseModel):
     question: str = Field(description="예/아니요로 답할 사실 질문")                                                                   # 갈림 질문
     yes_fact: str = Field(default="", description="예일 때의 사실 문장")                                                           # 예 → 사실
@@ -115,6 +124,9 @@ class QuestionPick(BaseModel):
     axis: str = Field(default="", description="묻는 사실의 종류")                                                                 # 재질·용도 등 사실 축
 
 
+# ==============================================================
+# 통칙 적용 판단과 근거 인용
+# ==============================================================
 class WholeCheck(BaseModel):
     rule: int = Field(default=0, description="적용한 통칙 번호. 정하기 어려우면 0")
     rule_quote: str = Field(default="", description="통칙 원문 인용")
@@ -123,6 +135,9 @@ class WholeCheck(BaseModel):
     reason: str = Field(default="", description="판단 이유")
 
 
+# ==============================================================
+# 규정 단계 응답: 주 판단·호·질문
+# ==============================================================
 class RuleStep(BaseModel):
     notes: list[NoteCheck] = Field(default_factory=list)                                                                   # 류별 주 판단
     headings: list[HeadingPick] = Field(default_factory=list)                                                              # 고른 호
@@ -186,6 +201,9 @@ SAID_INPUT_CHARS = 4000                                         # 나눌 말의 
 QUESTION_ENDINGS = ("?", "？", "나요", "까요", "가요", "되나", "있나", "인가", "일까", "할까", "니", "냐")                                    # 모델이 실패했을 때 질문으로 볼 끝말
 
 
+# ==============================================================
+# 사용자 글을 사실·질문·모르는 것으로 나눈 결과
+# ==============================================================
 class SaidSplit(BaseModel):
     facts: list[str] = Field(default_factory=list, description="사용자가 확인해 준 사실")                                            # 평서문
     questions: list[str] = Field(default_factory=list, description="사용자가 물은 것")                                            # 의문문
@@ -320,6 +338,9 @@ RESUME_STAGES = {4: "HEADING", 6: "SUBHEADING", 10: "NATIONAL"}
 RESUME_ORDER = ("CHAPTER", "HEADING", "SUBHEADING", "NATIONAL", "DONE")
 
 
+# ==============================================================
+# 이어진 상담을 어느 단계부터 다시 시작할지 결정
+# ==============================================================
 def resume_stage(choices: ChoiceAnswers | None) -> str:
     case: dict = (choices or {}).get("case") or {}
     path: dict | None = (case.get("carry") or {}).get("path")
@@ -636,6 +657,9 @@ def scoped(path: RulePath, headings: set[str]) -> RulePath:
 ANSWERED_SIMILARITY = 0.8
 
 
+# ==============================================================
+# 예/아니요 사실을 이미 답했는지 판정
+# ==============================================================
 def answered_already(yes_fact: str, no_fact: str, facts: list[str]) -> bool:
     new: list[str] = [squash(text) for text in (yes_fact, no_fact) if text.strip()]
     return any(SequenceMatcher(None, one, squash(fact)).ratio() >= ANSWERED_SIMILARITY for one in new for fact in facts if fact.strip())
@@ -656,6 +680,9 @@ AXIS_WORDS = {"재질": r"재질|소재|원료|성분|함량|섬유|직물|편�
 UNKNOWN_KEPT = 10                                                                                                          # 기억할 모름 수
 
 
+# ==============================================================
+# 질문이 묻는 사실의 축(용도 등) 집합 반환
+# ==============================================================
 def fact_axes(question: str, axis: str = "") -> set[str]:
     found: set[str] = ({USE_AXIS} if re.search(USE_WORDS, question)                                                        # 쓰임을 묻는 말이 있으면 용도 질문
                        else {name for name, words in AXIS_WORDS.items() if re.search(words, question)})                    # 없으면 낱말로 찾은 축

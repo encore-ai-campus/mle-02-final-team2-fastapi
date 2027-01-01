@@ -14,6 +14,9 @@ PROFILES: dict[str, dict] = {
 }
 
 
+# ==============================================================
+# 환경 변수에 따른 Kiwi 생성 옵션 반환
+# ==============================================================
 def kiwi_options() -> dict:
     name = (os.getenv("TRADE_KIWI_PROFILE") or "full").strip().lower()
     if name not in PROFILES:
@@ -21,5 +24,8 @@ def kiwi_options() -> dict:
     return PROFILES[name]
 
 
+# ==============================================================
+# 설정에 맞는 Kiwi 형태소 분석기 생성
+# ==============================================================
 def create_kiwi() -> Kiwi:
     return Kiwi(**kiwi_options())

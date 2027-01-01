@@ -132,6 +132,9 @@ atexit.register(close_shared_resources)                                         
 # ==============================================================
 @lru_cache(maxsize=1)
 def warm_up() -> None:
+    # ==============================================================
+    # 검색 색인과 연결을 미리 준비
+    # ==============================================================
     def prepare() -> None:
         record = start_performance(new_work_id("warm_up"), "warm_up")
         failure: BaseException | None = None
@@ -382,11 +385,17 @@ BRANCH_FAILED = "지금은 답하지 못했어요. 잠시 뒤 다시 물어봐 �
 BRANCH_UNKNOWN_NUMBER = "자료에서 확인되지 않는 번호가 섞여 있어 답을 보여 드리지 않았어요. 사전심사나 전문가 확인을 권해요."
 
 
+# ==============================================================
+# 이어 묻기에 쓰는 안전 검사 서비스 생성
+# ==============================================================
 @lru_cache(maxsize=1)
 def branch_guard() -> TradeGuardService:
     return TradeGuardService()
 
 
+# ==============================================================
+# 후보 트리에서 이어 묻는 질문에 답함 (안전 검사 포함)
+# ==============================================================
 @trace_branch
 def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> BranchReply:
     load_project_environment()

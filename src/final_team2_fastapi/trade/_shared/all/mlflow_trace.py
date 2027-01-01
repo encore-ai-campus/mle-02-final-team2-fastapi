@@ -33,6 +33,9 @@ _client: ModuleType | None = None                                      # 연결�
 _failed: bool = False                                                  # 연결에 실패해 이 프로세스에서 끈 상태
 
 
+# ==============================================================
+# MLflow 추적을 켤지 판정 (설정이 켜져 있고 앞선 실패가 없을 때)
+# ==============================================================
 def enabled() -> bool:
     return not _failed and os.getenv("TRADE_MLFLOW_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
 
@@ -71,6 +74,9 @@ def client() -> ModuleType | None:
 # 보내도 되는 값만 남김: 숫자, 참·거짓, 짧은 이름·코드·ID 와 그 목록. 문장과 비밀번호처럼 보이는 값은 버림
 # ==============================================================
 def safe(values: dict) -> dict:
+    # ==============================================================
+    # 추적에 실어도 되는 값만 남겨 반환
+    # ==============================================================
     def keep(value: object) -> object | None:
         if value is None or isinstance(value, (bool, int, float)):
             return value
@@ -86,6 +92,9 @@ def safe(values: dict) -> dict:
     return {str(key): kept for key, value in values.items() if SAFE_TEXT.fullmatch(str(key)) and (kept := keep(value)) is not None}
 
 
+# ==============================================================
+# 추적 작업을 실행하되 실패해도 업무 흐름을 멈추지 않음
+# ==============================================================
 def quiet(work, *args, **kwargs) -> object | None:
     """추적 실패가 업무 실행을 멈추지 않게 함. 오류 메시지에는 원문이 섞일 수 있어 종류만 남김."""
     try:
@@ -122,12 +131,18 @@ def span(name: str, kind: str = "span") -> Iterator[None]:
         raise failure
 
 
+# ==============================================================
+# 현재 Span 에 판정·개수·ID 기록
+# ==============================================================
 def note(**values: object) -> None:
     """지금 Span 에 판정·개수·ID 를 적음."""
     if (mlflow := client()) and (current := mlflow.get_current_active_span()):
         quiet(current.set_attributes, safe(values))
 
 
+# ==============================================================
+# 현재 Span 을 실패로 표시하고 예외 종류만 기록
+# ==============================================================
 def fail(error_type: str) -> None:
     """지금 Span 을 실패로 표시하고 예외 종류만 적음."""
     if (mlflow := client()) and (current := mlflow.get_current_active_span()):
@@ -146,6 +161,9 @@ def done(name: str, kind: str, seconds: float, usage: tuple[int | None, int | No
     if parent is None:
         return
 
+    # ==============================================================
+    # 이미 끝난 호출 하나를 하위 Span 으로 기록
+    # ==============================================================
     def write() -> None:
         end: int = time.time_ns()
         attributes: dict = safe(values | ({"error_type": error} if error else {}))
@@ -170,9 +188,18 @@ def describe(**values: object) -> None:
         quiet(mlflow.update_current_trace, tags=tags, metadata={"mlflow.trace.session": session} if session else None)
 
 
+# ==============================================================
+# 함수 전체를 요청 Trace 하나로 묶는 decorator 생성
+# ==============================================================
 def traced_request(name: str):
     """함수 전체를 요청 Trace 하나로 묶는 decorator. MLflow 에만 적용됨."""
+    # ==============================================================
+    # 대상 함수를 Trace 로 감싼 함수 반환
+    # ==============================================================
     def decorate(function):
+        # ==============================================================
+        # Span 안에서 원래 함수 실행
+        # ==============================================================
         @functools.wraps(function)
         def run(*args, **kwargs):
             with span(name, "agent"):
@@ -181,6 +208,9 @@ def traced_request(name: str):
     return decorate
 
 
+# ==============================================================
+# 현재 요청의 Trace ID 와 화면 주소 반환
+# ==============================================================
 def current_trace() -> tuple[str, str | None] | None:
     """지금 요청의 (Trace ID, 화면 주소). 꺼져 있거나 요청 밖이면 None. 화면 주소는 MLFLOW_UI_URL 이 있을 때만."""
     current = mlflow.get_current_active_span() if (mlflow := client()) else None
@@ -195,6 +225,9 @@ def current_trace() -> tuple[str, str | None] | None:
     return current.trace_id, f"{server}/#/experiments/{found.experiment_id}/traces?selectedEvaluationId={current.trace_id}" if found else server
 
 
+# ==============================================================
+# 대기 중인 추적 기록 전송 완료
+# ==============================================================
 def flush() -> None:
     """뒤에서 보내던 기록을 마저 보냄 (평가 끝, 시험)."""
     if mlflow := client():

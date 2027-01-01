@@ -24,6 +24,9 @@ _UNVERIFIED_TLS_SCHEMES = {"neo4j+ssc", "bolt+ssc"}
 
 
 # region 1. 검증된 TLS 연결 설정
+# ==============================================================
+# 신뢰할 CA 번들 경로 반환
+# ==============================================================
 def trusted_ca_file() -> str:
     """신뢰할 CA 번들 PEM 경로. 지정 파일이 없으면 오류(조용히 검증을 끄지 않는다)."""
     configured = os.getenv(CA_FILE_ENV_NAME)
@@ -38,6 +41,9 @@ def trusted_ca_file() -> str:
     return str(path)
 
 
+# ==============================================================
+# Neo4j 드라이버에 넘길 URI 와 TLS 설정 반환
+# ==============================================================
 def driver_arguments(uri: str) -> tuple[str, dict]:
     """``GraphDatabase.driver`` 에 넘길 URI와 TLS 설정. 검증하는 TLS 스킴만 CA 번들을 명시한다."""
     from neo4j import TrustCustomCAs

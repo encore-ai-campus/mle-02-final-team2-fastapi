@@ -94,6 +94,9 @@ NOTE_BYTES = "-- NOT REPRODUCIBLE AS-IS: long binary values are shown as preview
 #   ewallet.pem  : 클라이언트 인증서·CA(Wallet 비밀번호로 암호화). wallet_location 으로 지정
 # ADB에서 "mTLS 필수"를 끄면 Wallet 없이 TLS 연결 문자열만으로도 접속할 수 있다.
 # endregion
+# ==============================================================
+# 환경 변수의 폴더가 실제로 있는지 확인
+# ==============================================================
 def _existing_directory(value: str, env_name: str) -> Path:
     """환경변수에 적은 폴더가 실제로 있는지 확인한다(없으면 접속 시도 전에 오류)."""
     path = Path(value).expanduser()
@@ -102,6 +105,9 @@ def _existing_directory(value: str, env_name: str) -> Path:
     return path
 
 
+# ==============================================================
+# 환경 변수로 Oracle 접속 인자 생성
+# ==============================================================
 def oracle_connect_params(environ: Mapping[str, str] | None = None) -> dict[str, Any]:
     """환경변수로 ``oracledb.create_pool()`` 에 넘길 접속 인자를 만든다. DB에는 접속하지 않는다.
 
@@ -154,11 +160,17 @@ def oracle_connect_params(environ: Mapping[str, str] | None = None) -> dict[str,
     return params
 
 
+# ==============================================================
+# 비밀값 없는 접속 방식 이름 반환
+# ==============================================================
 def connection_mode(params: Mapping[str, Any]) -> str:
     """로그용 접속 방식 이름. 비밀번호·DSN 같은 값은 포함하지 않는다."""
     return "wallet" if "wallet_location" in params else "basic"
 
 
+# ==============================================================
+# connection pool 크기 설정 읽기
+# ==============================================================
 def pool_size_settings(environ: Mapping[str, str] | None = None) -> tuple[int, int]:
     """``ORACLE_POOL_MIN_SIZE`` / ``ORACLE_POOL_MAX_SIZE`` 를 읽어 검증한다(기본 1 / 5).
 
@@ -175,6 +187,9 @@ def pool_size_settings(environ: Mapping[str, str] | None = None) -> tuple[int, i
 
 # endregion
 # region 2. mapper / 결과 변환 도우미
+# ==============================================================
+# mapper 의 SQL 을 실행 가능한 형태로 정리
+# ==============================================================
 def normalize_statement(text: str) -> str:
     """mapper에서 잘라낸 SQL을 oracledb가 실행할 수 있는 형태로 정리한다.
 
@@ -193,6 +208,9 @@ def normalize_statement(text: str) -> str:
     return sql
 
 
+# ==============================================================
+# 컬럼명을 camelCase 로 변환
+# ==============================================================
 def snake_to_camel(name: str) -> str:
     """Oracle 컬럼명을 camelCase로 바꾼다. 대문자 이름(따옴표 없는 식별자)은 먼저 소문자로 만든다.
 
@@ -204,12 +222,18 @@ def snake_to_camel(name: str) -> str:
     return parts[0] + "".join(word.capitalize() for word in parts[1:])
 
 
+# ==============================================================
+# oracledb 예외의 오류 코드 추출
+# ==============================================================
 def oracle_error_code(exc: BaseException) -> str | None:
     """oracledb 예외의 오류 코드(``ORA-00942``, ``DPY-6005`` 등). oracledb 예외가 아니면 ``None``."""
     error = exc.args[0] if getattr(exc, "args", None) else None
     return getattr(error, "full_code", None)
 
 
+# ==============================================================
+# oracledb 에 넘길 바인딩 값 생성
+# ==============================================================
 def _bind_parameters(parameters: Any) -> Any:
     """oracledb에 넘길 바인딩 값. Mapping은 dict 복사본으로, None은 빈 dict로 바꾼다(위치 바인딩 list는 그대로)."""
     if parameters is None:
@@ -219,11 +243,17 @@ def _bind_parameters(parameters: Any) -> Any:
     return parameters
 
 
+# ==============================================================
+# DB 계정 이름 비교용 정규화
+# ==============================================================
 def _normalize_user(name: Any) -> str:
     """계정 이름 비교용 정규화. 따옴표 없는 Oracle 식별자처럼 앞뒤 공백을 지우고 대문자로 바꾼다."""
     return str(name).strip().upper()
 
 
+# ==============================================================
+# 로그에 표시할 바인딩 사본 생성 (벡터 축약용)
+# ==============================================================
 def _log_bind_view(bind: Any) -> Any:
     """로그 전용 사본. array.array 벡터를 list로 바꿔 QueryLogger 의 벡터 축약 표시를 그대로 쓰게 한다."""
     if isinstance(bind, dict) and any(isinstance(value, array) for value in bind.values()):
@@ -245,6 +275,9 @@ def _log_bind_view(bind: Any) -> Any:
 # 결과는 CLOB 이며 TO_VECTOR·JSON_TABLE 은 CLOB 입력을 받는다. 조각 경계는 문자 단위라 결합 결과는 원래 문자열과 같다.
 # 4000 bytes 이하 값은 기존처럼 일반 리터럴('...')로 둔다 (VARCHAR2 비교 동작 유지).
 # endregion
+# ==============================================================
+# 긴 문자열을 TO_CLOB 조각 결합식으로 변환 (로그용)
+# ==============================================================
 def _clob_concat(text: str) -> str:
     """긴 문자열을 ``ORACLE_CLOB_CHUNK_BYTES`` 이하 조각의 ``TO_CLOB('...')`` 결합식으로 만든다(로그 전용)."""
     chunks: list[str] = []
@@ -263,6 +296,9 @@ def _clob_concat(text: str) -> str:
     return "(" + "\n || ".join(f"TO_CLOB('{chunk}')" for chunk in chunks) + ")"
 
 
+# ==============================================================
+# 작은따옴표를 이스케이프하고 길면 CLOB 으로 분할
+# ==============================================================
 def _quote_text(text: str, max_literal_bytes: int = ORACLE_LITERAL_MAX_BYTES) -> str:
     """작은따옴표를 이스케이프하고 설정된 바이트 한도를 초과하면 CLOB으로 나눈다."""
     escaped = text.replace("'", "''")
@@ -271,6 +307,9 @@ def _quote_text(text: str, max_literal_bytes: int = ORACLE_LITERAL_MAX_BYTES) ->
     return _clob_concat(text)
 
 
+# ==============================================================
+# datetime 을 TIMESTAMP 리터럴로 변환
+# ==============================================================
 def _timestamp_literal(value: datetime) -> str:
     """datetime 을 ``TIMESTAMP 'YYYY-MM-DD HH24:MI:SS[.FF] [TZH:TZM]'`` 리터럴로 만든다."""
     timespec = "microseconds" if value.microsecond else "seconds"
@@ -281,6 +320,9 @@ def _timestamp_literal(value: datetime) -> str:
     return f"TIMESTAMP '{text}'"
 
 
+# ==============================================================
+# timedelta 를 INTERVAL 리터럴로 변환
+# ==============================================================
 def _interval_literal(value: timedelta) -> str:
     """timedelta 를 ``INTERVAL 'D HH:MI:SS.FF' DAY(9) TO SECOND(6)`` 리터럴로 만든다."""
     sign = "-" if value < timedelta(0) else ""
@@ -291,6 +333,9 @@ def _interval_literal(value: timedelta) -> str:
             " DAY(9) TO SECOND(6)")
 
 
+# ==============================================================
+# 값을 로그용 Oracle 리터럴로 변환
+# ==============================================================
 def oracle_literal(value: Any, max_literal_bytes: int = ORACLE_LITERAL_MAX_BYTES) -> str:
     """로그 표시용 값을 Oracle SQL 리터럴 문자열로 바꾼다. DB 실행에는 쓰지 않는다.
 
@@ -335,6 +380,9 @@ def oracle_literal(value: Any, max_literal_bytes: int = ORACLE_LITERAL_MAX_BYTES
     return _quote_text(str(value), max_literal_bytes)
 
 
+# ==============================================================
+# 문자열 리터럴이 끝난 다음 위치 반환
+# ==============================================================
 def _skip_quoted(sql: str, start: int) -> int:
     """``start`` 의 ``'`` 로 시작한 문자열 리터럴이 끝난 다음 위치를 반환한다(``''`` 는 이스케이프)."""
     index = start + 1
@@ -348,6 +396,9 @@ def _skip_quoted(sql: str, start: int) -> int:
     return len(sql)
 
 
+# ==============================================================
+# q'[...]' 리터럴이 끝난 다음 위치 반환
+# ==============================================================
 def _q_quote_end(sql: str, start: int) -> int | None:
     """``start`` 가 ``q'[...]'`` 대체 인용 리터럴의 ``q`` 이면 리터럴이 끝난 다음 위치, 아니면 ``None``."""
     if not sql.startswith("'", start + 1) or start + 2 >= len(sql):
@@ -364,6 +415,9 @@ def _q_quote_end(sql: str, start: int) -> int | None:
     return len(sql) if end < 0 else end + 2
 
 
+# ==============================================================
+# 바인드 자리에 값을 넣은 로그용 SQL 생성
+# ==============================================================
 def render_oracle_sql(sql: str, parameters: Any, max_literal_bytes: int = ORACLE_LITERAL_MAX_BYTES) -> str:
     """``:NAME`` 바인드 자리에 로그용 값의 Oracle 리터럴을 넣은 SQL 문자열을 만든다(로그 전용).
 
@@ -435,6 +489,9 @@ def render_oracle_sql(sql: str, parameters: Any, max_literal_bytes: int = ORACLE
     return "".join(parts)
 
 
+# ==============================================================
+# 중첩 구조에 조건을 만족하는 값이 있는지 확인
+# ==============================================================
 def _contains_value(value: Any, predicate) -> bool:
     """dict/list/tuple 을 재귀로 살펴 ``predicate`` 를 만족하는 값이 있는지 확인한다."""
     if predicate(value):
@@ -446,6 +503,9 @@ def _contains_value(value: Any, predicate) -> bool:
     return False
 
 
+# ==============================================================
+# 결합 SQL 이 실제 실행과 다른 경우의 주석 줄 생성
+# ==============================================================
 def combined_log_notes(query_logger: QueryLogger, log_view: Any, *, replay: bool = False) -> list[str]:
     """결합 SQL 이 실제 실행 값과 달라지는 경우의 ``--`` 주석 줄 목록(로그 전용).
 
@@ -469,6 +529,9 @@ def combined_log_notes(query_logger: QueryLogger, log_view: Any, *, replay: bool
 
 # endregion
 # region 4. Oracle 세션
+# ==============================================================
+# 이름 붙은 SQL 을 connection pool 로 실행하는 세션
+# ==============================================================
 class OracleDbSession(QuerySession):
     """``namespace.statement`` 이름의 SQL을 python-oracledb connection pool로 실행한다.
 
@@ -534,6 +597,9 @@ class OracleDbSession(QuerySession):
     mappers: dict[str, str]                                                                                                              # "namespace.statement" → SQL
     mapper_paths: dict[str, Path]                                                                                                        # "namespace.statement" → mapper 파일 경로
 
+    # ==============================================================
+    # 로그 설정과 pool 을 보관하고 mapper 등록
+    # ==============================================================
     def __init__(
         self,
         *,
@@ -591,42 +657,69 @@ class OracleDbSession(QuerySession):
         self.register_mappers()
 
     # 아래 property들은 값을 QueryLogger에 위임한다(PostgresDbSession의 property 설명 참고).
+    # ==============================================================
+    # 현재 SQL 상세 로그 모드 반환
+    # ==============================================================
     @property
     def sql_log_mode(self) -> str:
         """현재 SQL 상세 로그 모드(combined / separate / none)."""
         return self.query_logger.log_mode
 
+    # ==============================================================
+    # SQL 로그 모드 설정
+    # ==============================================================
     @sql_log_mode.setter
     def sql_log_mode(self, value: str) -> None:
         self.query_logger.log_mode = value
 
+    # ==============================================================
+    # 결과 표 로그 사용 여부 반환
+    # ==============================================================
     @property
     def result_log(self) -> bool:
         """조회/실행 결과를 표 형태로 로그에 남길지 여부."""
         return self.query_logger.result_log
 
+    # ==============================================================
+    # 결과 표 로그 사용 여부 설정
+    # ==============================================================
     @result_log.setter
     def result_log(self, value: bool) -> None:
         self.query_logger.result_log = value
 
+    # ==============================================================
+    # 결과 표 로그의 최대 행 수 반환
+    # ==============================================================
     @property
     def result_log_limit(self) -> int:
         """결과 표 로그에 표시할 최대 행 수."""
         return self.query_logger.result_log_limit
 
+    # ==============================================================
+    # 결과 표 로그의 최대 행 수 설정
+    # ==============================================================
     @result_log_limit.setter
     def result_log_limit(self, value: int) -> None:
         self.query_logger.result_log_limit = value
 
+    # ==============================================================
+    # 현재 thread 의 트랜잭션 연결 반환 (없으면 None)
+    # ==============================================================
     @property
     def _active_connection(self) -> Any:
         """현재 thread 가 연 트랜잭션 연결. 트랜잭션 밖이거나 다른 thread 의 트랜잭션이면 ``None``."""
         return getattr(self._local, "connection", None)
 
+    # ==============================================================
+    # 현재 thread 의 트랜잭션 연결 설정
+    # ==============================================================
     @_active_connection.setter
     def _active_connection(self, connection: Any) -> None:
         self._local.connection = connection
 
+    # ==============================================================
+    # 현재 thread 가 트랜잭션 중인지 확인
+    # ==============================================================
     @property
     def in_transaction(self) -> bool:
         """현재 thread 에서 이 세션의 ``transaction()`` 블록이 진행 중인지 여부.
@@ -690,6 +783,9 @@ class OracleDbSession(QuerySession):
                 self.mapper_paths[statement_id] = path
         return self.mappers
 
+    # ==============================================================
+    # statement ID 를 검증하고 등록된 SQL 반환
+    # ==============================================================
     def _query(self, statement_id: str) -> str:
         """``namespace.statement`` ID를 검증하고 등록된 SQL을 반환한다.
 
@@ -738,12 +834,18 @@ class OracleDbSession(QuerySession):
                 self._verify_session_user(self._pool)
             return self._pool
 
+    # ==============================================================
+    # 금지 계정이면 PermissionError
+    # ==============================================================
     def _check_user_policy(self, user: str, *, source: str) -> None:
         """계정이 ``denied_users`` 에 있으면 ``PermissionError``. 비밀번호 같은 값은 메시지에 넣지 않는다."""
         if _normalize_user(user) in self.denied_users:
             logger.error("ORACLE ACCOUNT POLICY REJECTED source=%s", source)
             raise PermissionError(f"{source} is a denied account for this session (denied_users policy)")
 
+    # ==============================================================
+    # 실제 세션 계정이 정책에 맞는지 확인
+    # ==============================================================
     def _verify_session_user(self, pool) -> None:
         """실제 DB 세션 계정을 조회해 정책과 맞는지 확인한다. 실패하면 직접 만든 pool은 닫고 버린다."""
         try:
@@ -769,6 +871,9 @@ class OracleDbSession(QuerySession):
         self._session_user_verified = True
         logger.info("ORACLE SESSION USER verified")
 
+    # ==============================================================
+    # 직접 만든 pool 만 닫아 폐기
+    # ==============================================================
     def _discard_owned_pool(self, pool) -> None:
         """정책 위반으로 쓰지 않을 pool을 정리한다. 주입받은 pool은 닫지 않는다."""
         if not self._owns_pool:
@@ -780,6 +885,9 @@ class OracleDbSession(QuerySession):
         if self._pool is pool:
             self._pool = None
 
+    # ==============================================================
+    # pool 에서 연결 하나 대여
+    # ==============================================================
     def _acquire(self):
         """pool에서 연결 하나를 빌린다. 접속 실패는 오류 코드만 로그로 남기고 원래 예외를 전파한다."""
         pool = self._get_pool()
@@ -789,6 +897,9 @@ class OracleDbSession(QuerySession):
             self._log_error("CONNECT", "-", exc)
             raise
 
+    # ==============================================================
+    # 읽기 전용·트랜잭션 필수 정책에 어긋나는 변경 차단
+    # ==============================================================
     def _reject_write(self, operation: str) -> None:
         """``read_only`` / ``require_transaction`` 정책에 어긋나는 변경 작업을 DB 접속 전에 막는다."""
         if self.read_only:
@@ -803,6 +914,9 @@ class OracleDbSession(QuerySession):
     # 이때 commit하지 않은 작업은 Oracle이 rollback한다. 그래서 트랜잭션 밖의 변경 SQL은
     # 이 메서드가 블록 정상 종료 시 직접 commit한다(PostgreSQL pool.connection()의 동작과 같은 결과).
     # endregion
+    # ==============================================================
+    # 트랜잭션 연결 또는 pool 연결 제공
+    # ==============================================================
     @contextmanager
     def _connection(self, *, commit: bool) -> Iterator[Any]:
         """트랜잭션 중이면 그 연결을, 아니면 pool에서 빌린 연결을 제공한다.
@@ -831,6 +945,9 @@ class OracleDbSession(QuerySession):
     # 새 트랜잭션으로 시작하므로, 대여 직후 실행하면 이후 SELECT 는 읽기 일관성을 가지며
     # INSERT/UPDATE/DELETE 는 ORA-01456 으로 DB 가 거부한다. 블록 끝에서 rollback 으로 트랜잭션을 닫는다.
     # endregion
+    # ==============================================================
+    # 대여한 연결을 읽기 전용 트랜잭션으로 시작
+    # ==============================================================
     def _begin_read_only(self, connection) -> None:
         """대여한 연결에 ``SET TRANSACTION READ ONLY`` 를 실행한다. 실패하면 오류 코드만 로그로 남긴다."""
         try:
@@ -840,6 +957,9 @@ class OracleDbSession(QuerySession):
             self._log_error("SET READ ONLY", "-", exc)
             raise
 
+    # ==============================================================
+    # 서버 왕복으로 연결 확인
+    # ==============================================================
     def ping(self) -> bool:
         """연결을 하나 빌려 서버 왕복(``connection.ping()``)을 확인한다. 실패하면 예외를 전파한다.
 
@@ -856,6 +976,9 @@ class OracleDbSession(QuerySession):
                 raise
         return True
 
+    # ==============================================================
+    # 직접 만든 pool 닫기
+    # ==============================================================
     def close(self) -> None:
         """이 세션이 만든 pool을 닫는다. 주입받은 pool은 닫지 않는다. 반복 호출해도 안전하다.
 
@@ -875,9 +998,15 @@ class OracleDbSession(QuerySession):
                 self._pool = None
                 self._session_user_verified = False                                                                                      # 다시 만든 pool 은 다시 확인한다
 
+    # ==============================================================
+    # with 문 진입: 세션 자신 반환
+    # ==============================================================
     def __enter__(self) -> Self:
         return self
 
+    # ==============================================================
+    # with 문 종료: pool 닫기
+    # ==============================================================
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         self.close()
 
@@ -893,6 +1022,9 @@ class OracleDbSession(QuerySession):
         except Exception:
             pass
 
+    # ==============================================================
+    # 컬럼명을 결과 dict 의 key 로 변환
+    # ==============================================================
     def _row_keys(self, description) -> list[str]:
         """``cursor.description`` 의 컬럼명을 dict key로 바꾼다."""
         names = [column[0] for column in description]
@@ -904,6 +1036,9 @@ class OracleDbSession(QuerySession):
     # 프로토타입 Oracle 전환본은 키 이름에 VECTOR/EMBEDDING 이 들어가면 변환했지만, 이름이 우연히 겹치는 것을
     # 막기 위해 아카이브는 vector_keys 로 이름을 명시하거나 array.array 값을 직접 넘긴 경우만 변환한다.
     # endregion
+    # ==============================================================
+    # VECTOR 바인딩 값을 array 로 바꾸고 key 목록 반환
+    # ==============================================================
     def _prepare_vector_binds(self, bind: Any) -> list[str]:
         """바인드 dict(복사본)의 VECTOR 값을 ``array`` 로 바꾸고 VECTOR 로 지정할 키 목록을 반환한다."""
         if not isinstance(bind, dict):
@@ -917,6 +1052,9 @@ class OracleDbSession(QuerySession):
                 keys.append(key)
         return keys
 
+    # ==============================================================
+    # VECTOR key 의 바인딩 타입 지정
+    # ==============================================================
     def _set_vector_input_sizes(self, cursor, keys: Collection[str]) -> None:
         """VECTOR 키를 ``DB_TYPE_VECTOR`` 로 지정한다. 키가 없으면 아무것도 하지 않는다."""
         if not keys:
@@ -930,6 +1068,9 @@ class OracleDbSession(QuerySession):
     # QueryLogger 는 combined 모드이고 INFO 로그가 켜져 있을 때만 호출하므로, 로그가 꺼져 있으면 렌더링 비용이 없다.
     # 렌더링이 실패하면 QueryLogger 가 WARNING 을 남기고 SQL 원문 + PARAMS 로 되돌린다(실행에는 영향 없음).
     # endregion
+    # ==============================================================
+    # 실행 불가 안내를 붙인 로그용 결합 SQL 생성
+    # ==============================================================
     def _render_combined_sql(self, sql: str, log_view: Any, log_parameters: Any, *, replay: bool = False) -> str:
         """로그용 값(``log_parameters``)을 결합한 SQL 앞에 재실행 불가 안내 주석을 붙여 반환한다(로그 전용)."""
         if self.max_string_size == "EXTENDED":
@@ -940,6 +1081,9 @@ class OracleDbSession(QuerySession):
         notes = combined_log_notes(self.query_logger, log_view, replay=replay)
         return "\n".join([*notes, rendered]) if notes else rendered
 
+    # ==============================================================
+    # SQL 한 건 실행: 행·rowcount·시간 반환
+    # ==============================================================
     def _run(self, statement_id: str, parameters: Any, *, commit: bool) -> tuple[list[dict] | None, int, dict]:
         """SQL 한 건을 실행하고 ``(행 list 또는 None, rowcount, 시간 측정값)`` 을 반환한다.
 
@@ -977,6 +1121,9 @@ class OracleDbSession(QuerySession):
         timings["started"] = started
         return rows, row_count, timings
 
+    # ==============================================================
+    # 조회 결과를 dict 목록으로 반환
+    # ==============================================================
     def select_list(self, statement_id: str, parameters: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
         """SELECT를 실행하고 모든 행을 dict 목록으로 반환한다(결과가 없으면 빈 list).
 
@@ -996,11 +1143,17 @@ class OracleDbSession(QuerySession):
         )
         return rows
 
+    # ==============================================================
+    # 첫 행 반환 (없으면 None)
+    # ==============================================================
     def select_one(self, statement_id: str, parameters: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
         """첫 행 또는 ``None`` 을 반환한다. ``FETCH FIRST 1 ROWS ONLY`` 를 자동으로 붙이지 않는다."""
         rows = self.select_list(statement_id, parameters)
         return rows[0] if rows else None
 
+    # ==============================================================
+    # 변경 SQL 한 건 실행
+    # ==============================================================
     def execute(self, statement_id: str, parameters: Mapping[str, Any] | None = None) -> Any:
         """INSERT / UPDATE / DELETE / MERGE / PL/SQL 블록 등을 실행한다.
 
@@ -1027,6 +1180,9 @@ class OracleDbSession(QuerySession):
                                       elapsed_ms=(perf_counter() - timings["started"]) * 1000)
         return result
 
+    # ==============================================================
+    # 같은 변경 SQL 을 배열 DML 로 실행
+    # ==============================================================
     def execute_many(self, statement_id: str, parameters_list: Sequence[Mapping[str, Any]]) -> int:
         """같은 변경 SQL을 여러 파라미터에 ``cursor.executemany()`` (Oracle array DML)로 실행한다.
 
@@ -1116,6 +1272,9 @@ class OracleDbSession(QuerySession):
                 with self._pool_lock:
                     self._open_transactions -= 1
 
+    # ==============================================================
+    # rollback 시도 (원래 예외 보존)
+    # ==============================================================
     def _rollback(self, connection) -> None:
         """rollback을 시도한다. rollback 예외는 로그만 남기고 원래 예외를 보존한다."""
         try:

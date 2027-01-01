@@ -23,6 +23,9 @@ from typing import Any
 #   `AbstractContextManager[...]` = `with` 문에 사용할 수 있는 객체
 # type hint는 실행 시 검사되지 않는 문서/도구용 정보다.
 # endregion
+# ==============================================================
+# DB 별 쿼리 세션의 공통 계약
+# ==============================================================
 class QuerySession(ABC):
     """DB별 쿼리 세션이 공통으로 제공하는 최소 계약.
 
@@ -31,6 +34,9 @@ class QuerySession(ABC):
     예를 들어 PostgreSQL의 ``execute_many()`` 는 rowcount를, Neo4j는 실행별 결과 list를 반환한다.
     """
 
+    # ==============================================================
+    # 조회 결과 전체를 dict 목록으로 반환
+    # ==============================================================
     @abstractmethod
     def select_list(
         self,
@@ -39,6 +45,9 @@ class QuerySession(ABC):
     ) -> list[dict[str, Any]]:
         """조회 결과의 모든 레코드를 dict 목록으로 반환한다."""
 
+    # ==============================================================
+    # 첫 레코드 반환 (없으면 None)
+    # ==============================================================
     @abstractmethod
     def select_one(
         self,
@@ -47,6 +56,9 @@ class QuerySession(ABC):
     ) -> dict[str, Any] | None:
         """조회 결과의 첫 레코드를 반환하고, 레코드가 없으면 ``None`` 을 반환한다."""
 
+    # ==============================================================
+    # statement 하나 실행
+    # ==============================================================
     @abstractmethod
     def execute(
         self,
@@ -55,6 +67,9 @@ class QuerySession(ABC):
     ) -> Any:
         """DB별 statement 하나를 실행하고 해당 DB 고유의 결과를 그대로 반환한다."""
 
+    # ==============================================================
+    # 같은 statement 를 여러 파라미터에 적용
+    # ==============================================================
     @abstractmethod
     def execute_many(
         self,
@@ -63,6 +78,9 @@ class QuerySession(ABC):
     ) -> Any:
         """같은 statement를 여러 파라미터 묶음에 적용한다."""
 
+    # ==============================================================
+    # 블록 전체를 원자적으로 처리하는 context manager
+    # ==============================================================
     @abstractmethod
     def transaction(self) -> AbstractContextManager["QuerySession"]:
         """블록 전체를 원자적으로 commit 또는 rollback하는 context manager를 반환한다.

@@ -100,6 +100,9 @@ class Presentation(BaseModel):
 def verify_presentation(presentation: Presentation, question: str) -> Presentation:
     squeezed: str = re.sub(r"\s+", "", question)
 
+    # ==============================================================
+    # 인용 글이 원문에 실제로 있는지 판정
+    # ==============================================================
     def written(quote: str) -> bool:
         return bool(quote.strip()) and re.sub(r"\s+", "", quote) in squeezed
     packaging_ok: bool = presentation.packaging != "not_stated" and written(presentation.packaging_quote)
@@ -122,6 +125,9 @@ def default_importers(importers: list[str], unsupported: list[str], question: st
     return ["KOR"]
 
 
+# ==============================================================
+# 질문 분석 결과: 의도·업무 범위·물품
+# ==============================================================
 class QuestionAnalysis(BaseModel):
     intents: list[Intent] = Field(default_factory=list, description="질문으로 얻으려는 것 (해당하는 것 모두)")
     in_scope: bool = Field(default=True, description="코드가 정하므로 true")
@@ -162,6 +168,9 @@ GOODS_INTRO = re.compile(r"(?:이에요|예요|이예요|입니다)\s*[.!\n]")  
 ASKS_NUMBER = re.compile(r"HS\s*(?:코드|번호)|품목\s*번호|세번|관세율|세율", re.IGNORECASE)
 
 
+# ==============================================================
+# 번호를 물으며 밝힌 물품 이름 추출
+# ==============================================================
 def introduced_goods(goods: str, question: str) -> str:
     """물품을 밝히고 번호를 물었으면 물품 이름, 아니면 빈 글. 모델이 이름을 비웠으면 질문 문장에서 가져와요."""
     intro = GOODS_INTRO.search(question)
@@ -259,6 +268,9 @@ DIRECT_WORDS = {"한국으로", "한국에", "한국", "수입할", "수입하�
                 "HS", "HSK", "코드", "번호", "품목번호", "HS코드", "HSK코드", "의", "에", "를", "을", "는", "은", "좀"}
 
 
+# ==============================================================
+# 번호 하나의 관세율을 바로 묻는 질문이면 조회 조건 반환
+# ==============================================================
 def direct_tariff_query(question: str) -> DirectTariffQuery | None:
     codes: list[str] = codes_in_question(question)                                                                               # 날짜를 제외하고 질문에 적힌 HS 번호
     dates = [match.span() for match in DATE_PATTERN.finditer(question)]                                                          # 날짜 표현은 기준일로 따로 읽으므로 코드 밖 말에서 제외

@@ -83,6 +83,9 @@ def mask(text: str) -> str:
     return text
 
 
+# ==============================================================
+# 로그에 남길 값에서 민감한 부분을 가린 사본 반환
+# ==============================================================
 def mask_value(value: object) -> object:
     if isinstance(value, str):
         return mask(value)
@@ -105,10 +108,16 @@ def relative_path(filename: str) -> str:
         return filename                                                                                                 # 프로젝트 밖(라이브러리) 파일은 경로 그대로
 
 
+# ==============================================================
+# 파일이 프로젝트 소스(src/)인지 판정
+# ==============================================================
 def is_project_file(filename: str) -> bool:
     return relative_path(filename).startswith("src/") and Path(filename).name not in SKIP_FILES
 
 
+# ==============================================================
+# 호출한 코드의 소스 위치(파일·줄·함수) 반환
+# ==============================================================
 def location(depth: int = 1) -> dict:
     """이 함수를 부른 코드(depth=1) 또는 그 위(depth=2...)의 소스 위치."""
     frame = sys._getframe(depth)
@@ -116,6 +125,9 @@ def location(depth: int = 1) -> dict:
             "module": frame.f_globals.get("__name__")}
 
 
+# ==============================================================
+# 프로젝트 소스 프레임만 모은 호출 경로 반환 (가까운 순)
+# ==============================================================
 def call_path(depth: int = 2, limit: int = 10) -> list[str]:
     """호출한 곳에서 바깥쪽으로 프로젝트 소스 프레임만 모은 호출 경로(가까운 순)."""
     path: list[str] = []
@@ -326,6 +338,9 @@ def begin(name: str, as_type: str, function: object) -> dict | None:
     return state
 
 
+# ==============================================================
+# 상세 로그 한 구간을 닫고 결과·실패·소요 시간 기록
+# ==============================================================
 def end(state: dict | None, result: object, failure: BaseException | None) -> None:
     if state is None:
         return
@@ -366,9 +381,15 @@ def guard_event(check: str, decision: str, cause: str | None, **info: object) ->
 # ==============================================================
 class DetailLogCallback(BaseCallbackHandler):
 
+    # ==============================================================
+    # 호출별 시작 정보를 담을 저장소 초기화
+    # ==============================================================
     def __init__(self) -> None:
         self.calls: dict[UUID, dict] = {}                                                                               # 진행 중인 호출의 시작 정보(run_id 기준)
 
+    # ==============================================================
+    # LLM 호출 시작 시 목적·모델·시작 시각 보관
+    # ==============================================================
     def on_chat_model_start(self, serialized: dict, messages: list[list[BaseMessage]], *, run_id: UUID, **kwargs: object) -> None:
         if not enabled():
             return
@@ -378,6 +399,9 @@ class DetailLogCallback(BaseCallbackHandler):
                               "messages": [{"role": message.type, "content": message.content} for message in messages[0]],
                               "called_from": call_path(depth=2, limit=6)}
 
+    # ==============================================================
+    # LLM 응답의 사용량과 내용을 상세 로그에 기록
+    # ==============================================================
     def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: object) -> None:
         call = self.calls.pop(run_id, None)
 
@@ -392,6 +416,9 @@ class DetailLogCallback(BaseCallbackHandler):
                                 "response_text": getattr(message, "content", None),                                     # 모델 원본 문장(구조화 출력이면 보통 빈 문자열)
                                 "response_structured": getattr(message, "tool_calls", None) or None})                   # 구조화 응답: 함수 호출 이름과 인자
 
+    # ==============================================================
+    # LLM 호출 실패를 상세 로그에 기록
+    # ==============================================================
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         call = self.calls.pop(run_id, None)
 

@@ -191,6 +191,9 @@ def add_stage(name: str, seconds: float) -> None:
             record.stages[name] = record.stages.get(name, 0.0) + seconds                                                # 같은 단계가 반복되면 합산
 
 
+# ==============================================================
+# SQL 실행 시간 누적
+# ==============================================================
 def add_sql(seconds: float) -> None:
     if (record := current_record.get()) is not None:
         with record.lock:
@@ -198,6 +201,9 @@ def add_sql(seconds: float) -> None:
             record.sql_seconds += seconds
 
 
+# ==============================================================
+# Cypher 실행 시간과 행 수 누적
+# ==============================================================
 def add_cypher(seconds: float, name: str = "query", rows: int | None = None) -> None:
     mlflow_trace.done(f"neo4j.{name}", "retriever", seconds, result_count=rows)
 
@@ -207,6 +213,9 @@ def add_cypher(seconds: float, name: str = "query", rows: int | None = None) -> 
             record.cypher_seconds += seconds
 
 
+# ==============================================================
+# 임베딩 호출 시간과 토큰 누적
+# ==============================================================
 def add_embedding(seconds: float, tokens: int | None) -> None:
     mlflow_trace.done("embedding", "embedding", seconds, input_tokens=tokens)
 
@@ -226,6 +235,9 @@ PURPOSE_BY_SCHEMA = {"QuestionAnalysis": "question_analysis", "HsSelection": "hs
                      "Verdict": "verification", "ClaimVerdict": "claim_verification"}
 
 
+# ==============================================================
+# 호출 인자의 스키마 이름으로 LLM 호출 목적 판정
+# ==============================================================
 def call_purpose(invocation_params: dict) -> str:
     tools: list = invocation_params.get("tools") or []                                                                  # 구조화 출력은 스키마를 도구 한 개로 전달한다
 
@@ -252,15 +264,24 @@ def cached_total(details: list[dict]) -> int | None:
 # ==============================================================
 class PerformanceCallback(BaseCallbackHandler):
 
+    # ==============================================================
+    # 호출별 시작 시각과 대상 저장소 초기화
+    # ==============================================================
     def __init__(self) -> None:
         self.starts: dict[UUID, float] = {}                                                                             # 진행 중인 호출의 시작 시각(run_id 기준)
         self.targets: dict[UUID, tuple[str, str | None]] = {}                                                           # 진행 중인 호출의 (목적, 요청 모델 이름)(run_id 기준)
 
+    # ==============================================================
+    # LLM 호출 시작 시각·목적·모델 보관
+    # ==============================================================
     def on_chat_model_start(self, serialized: dict, messages: list[list[BaseMessage]], *, run_id: UUID, **kwargs: object) -> None:
         invocation: dict = kwargs.get("invocation_params") or {}                                                        # LangChain 이 모델 호출 직전에 알려 주는 호출 설정
         self.starts[run_id] = perf_counter()                                                                            # 호출 직전 시각
         self.targets[run_id] = (call_purpose(invocation), invocation.get("model") or invocation.get("model_name"))      # 호출 목적과 요청한 모델 이름 보관
 
+    # ==============================================================
+    # LLM 응답의 시간·토큰을 성능 기록에 누적
+    # ==============================================================
     def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: object) -> None:
         started = self.starts.pop(run_id, None)
         purpose, requested_model = self.targets.pop(run_id, ("unknown", None))
@@ -294,6 +315,9 @@ class PerformanceCallback(BaseCallbackHandler):
                                           "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
                                           "cached_input_tokens": input_details.get("cache_read")})                      # 호출 한 건의 값. API 가 주지 않은 값은 None
 
+    # ==============================================================
+    # 실패한 LLM 호출의 시간 누적
+    # ==============================================================
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         started = self.starts.pop(run_id, None)
         purpose, requested_model = self.targets.pop(run_id, ("unknown", None))

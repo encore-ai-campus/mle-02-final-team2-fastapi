@@ -71,6 +71,9 @@ class OptionPick(BaseModel):
     code: str = Field(default="", description="이 답이면 가까운 번호")
 
 
+# ==============================================================
+# 물품 사실을 묻는 질문 모델
+# ==============================================================
 class FactQuestion(BaseModel):
     component: str = Field(default="", description="구성품 이름")
     question: str = Field(description="물품 사실을 묻는 질문")
@@ -88,6 +91,9 @@ class NationalPick(BaseModel):
     quote: str = Field(default="", description="근거가 된 물품 사실 원문")
 
 
+# ==============================================================
+# 국내 세번 단계의 선택과 추가 질문 모델
+# ==============================================================
 class NationalStep(BaseModel):
     picks: list[NationalPick] = Field(default_factory=list)
     questions: list[FactQuestion] = Field(default_factory=list)
@@ -171,10 +177,16 @@ def current_code(item: ItemState) -> str:
     return next((item["selected"][stage]["code"] for stage in reversed(STAGE_ORDER) if stage in item["selected"]), "")
 
 
+# ==============================================================
+# 물품에 지금까지 정한 가장 아래 단계의 품명 반환
+# ==============================================================
 def current_name(item: ItemState) -> str:
     return next((item["selected"][stage]["name"] for stage in reversed(STAGE_ORDER) if stage in item["selected"]), "")
 
 
+# ==============================================================
+# 사용자 확인이 필요한 상태의 물품 목록
+# ==============================================================
 def proposals(case: ClassificationCase | None) -> list[ItemState]:
     return [item for item in (case or {}).get("items") or [] if item["status"] == "DONE" and item["proposal"]]
 
@@ -200,6 +212,9 @@ def shown_digits(case: ClassificationCase) -> int:
 LEGAL_CONDITION = "규정을 해석해야 하는 조건이 남아 있어요 (관세사 상담이나 품목분류 사전심사로 확인)"
 
 
+# ==============================================================
+# 법적 판단을 묻는 질문이면 고정 조건 문구로 대체
+# ==============================================================
 def condition_text(row: StageCondition) -> str:
     return LEGAL_CONDITION if asks_legal_judgment(row["text"]) else row["text"]
 
@@ -461,6 +476,9 @@ class StageJudge:
         whole: dict = self.path.get("whole") or {}
         return found + ([f"{whole['unit']} 적용: {whole['quote']}"] if whole.get("valid") else [])
 
+    # ==============================================================
+    # 주 규정·앞 차례에서 제외한 번호와 이유 목록
+    # ==============================================================
     def excluded(self, item_id: str = "") -> list[dict]:
         found: list[dict] = [{"code": row["chapter"], "reason": "부·류의 주가 이 류에서 제외해요.", "quote": row["note_quote"]}
                              for row in self.path["chapters"] if row["status"] == "excluded"]
@@ -493,6 +511,9 @@ class StageJudge:
         rest: list[ItemState] = self.items[1:] if self.items[0]["role"] == "WHOLE" and len(self.items) > 1 else self.items   # 이름이 맞지 않으면 전체로 보지 않음
         return (exact or near or rest)[0]["item_id"] == item["item_id"]
 
+    # ==============================================================
+    # 구성품 이름이 같은 물품을 가리키는지 판정
+    # ==============================================================
     def same_item(self, item: ItemState, component: str) -> bool:
         if item["role"] == "WHOLE":
             return is_whole(component)
@@ -521,6 +542,9 @@ class StageJudge:
             found.append({"stage": stage_of(digits), "text": row["question"], "status": "UNKNOWN", "codes": codes})
         return found
 
+    # ==============================================================
+    # 후보가 하나의 6자리 계열로 정해졌는지 판정
+    # ==============================================================
     def settled(self, codes: set[str]) -> bool:
         linked: set[str] = {code for code in codes for row in self.six.rows if row.get("grade") == "A" and row["hs6"].startswith(code[:6])}
         return len(linked) == 1 and all(len(code) <= 6 for code in codes)           # 같은 물품의 고시가 한쪽만 가리킴
@@ -865,6 +889,9 @@ PACK_OPTIONS: dict[str, list[str]] = {
 PACK_FACTS = tuple(PACK_OPTIONS)
 
 
+# ==============================================================
+# 자유 서술 답을 받는 질문 형식으로 포장
+# ==============================================================
 def pack_question(text: str, facts: list[str]) -> SplitQuestion:
     return {"id": "ITEM", "question": text, "yes_fact": "", "no_fact": "", "yes_heading": "", "no_heading": "", "axis": "포장", "component": "",
             "stage": "ITEM", "options": [{"fact": fact, "code": ""} for fact in facts]}

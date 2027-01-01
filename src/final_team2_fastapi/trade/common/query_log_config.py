@@ -41,6 +41,9 @@ _CYPHER_FILE_HANDLER_MARK = "common_cypher_file_log"
 REPLAY_EXTENSIONS = frozenset({".sql", ".cypher"})                                                                                                                  # 회전 뒤에도 확장자를 유지할 재실행 파일 확장자
 
 
+# ==============================================================
+# 회전 파일 이름에서 확장자를 유지
+# ==============================================================
 def keep_extension_namer(default_name: str) -> str:
     """회전 파일 이름을 ``replay.sql.1`` 대신 ``replay.1.sql`` 로 만든다(SQL Developer·Neo4j Browser 에서 바로 열기 위함).
 
@@ -54,6 +57,9 @@ def keep_extension_namer(default_name: str) -> str:
     return default_name
 
 
+# ==============================================================
+# 확장자를 유지하는 회전 파일 handler 생성
+# ==============================================================
 def make_rotating_handler(path: Path, max_bytes: int, backup_count: int) -> RotatingFileHandler:
     """UTF-8 회전 파일 handler. ``.sql``·``.cypher`` 파일만 회전 후에도 확장자를 유지하고 그 밖의 이름(``.log`` 등)은 기존 방식 그대로다."""
     handler = RotatingFileHandler(path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8")
@@ -62,6 +68,9 @@ def make_rotating_handler(path: Path, max_bytes: int, backup_count: int) -> Rota
     return handler
 
 
+# ==============================================================
+# Cypher 재실행 파일 handler 연결
+# ==============================================================
 def attach_cypher_file_handler(file_path: str | Path, *, max_bytes: int = 10 * 1024 * 1024,
                                backup_count: int = 5) -> None:
     """Cypher 재실행 파일을 터미널 로그와 독립적으로 설정한다."""
@@ -79,18 +88,30 @@ def attach_cypher_file_handler(file_path: str | Path, *, max_bytes: int = 10 * 1
     _start_current_request("cypher")
 
 
+# ==============================================================
+# Cypher 로그 파일 형식
+# ==============================================================
 class CypherFileFormatter(logging.Formatter):
     """요청 시작·종료 블록은 이미 만든 ``//`` 주석 그대로 쓰고, 나머지는 기존 ``// 시각 메시지`` 형식을 쓴다."""
 
+    # ==============================================================
+    # 요청 블록은 그대로, 나머지는 주석 형식으로 출력
+    # ==============================================================
     def format(self, record: logging.LogRecord) -> str:
         if getattr(record, "request_block", False):
             return record.getMessage()
         return super().format(record)
 
 
+# ==============================================================
+# SQL 로그 파일 형식 (실행 정보는 SQL 주석)
+# ==============================================================
 class SqlFileFormatter(logging.Formatter):
     """SQL 본문은 그대로 두고 실행 정보는 SQL 주석으로 기록한다."""
 
+    # ==============================================================
+    # SQL 본문은 두고 실행 정보를 주석으로 출력
+    # ==============================================================
     def format(self, record: logging.LogRecord) -> str:
         message = record.getMessage()
         if getattr(record, "request_block", False):                                                                                                              # 요청 시작·종료 블록은 이미 ``--`` 주석이다
@@ -102,6 +123,9 @@ class SqlFileFormatter(logging.Formatter):
 
 
 # region 1. 저장소 환경변수
+# ==============================================================
+# 저장소 루트 탐색
+# ==============================================================
 def project_root() -> Path:
     """현재 작업 디렉터리와 무관하게 .git 또는 .env가 있는 저장소 루트를 찾는다."""
     package_dir = Path(__file__).resolve().parent
@@ -111,6 +135,9 @@ def project_root() -> Path:
     return package_dir.parent
 
 
+# ==============================================================
+# .env 읽기 (기존 환경 변수 우선)
+# ==============================================================
 def load_project_environment() -> None:
     """저장소의 .env를 읽되 이미 설정된 프로세스 환경변수는 덮어쓰지 않는다."""
     from dotenv import load_dotenv
@@ -120,6 +147,9 @@ def load_project_environment() -> None:
         load_dotenv(env_file, override=False)
 
 
+# ==============================================================
+# 로컬 개발 환경인지 판정
+# ==============================================================
 def is_local_dev() -> bool:
     """저장소 루트에 ``.env`` 가 있으면 로컬 개발 환경으로 본다(``.env`` 는 커밋하지 않으므로 Cloud에는 없다)."""
     return (project_root() / ".env").is_file()
@@ -127,6 +157,9 @@ def is_local_dev() -> bool:
 
 # endregion
 # region 2. 쿼리 로그 스위치와 handler
+# ==============================================================
+# 환경 변수로 쿼리 로그 켜짐 여부 판정
+# ==============================================================
 def query_log_switch(env_names: tuple[str, ...], default: bool = False) -> bool:
     """환경변수를 순서대로 보고 처음 값이 있는 변수로 판정한다. 모두 비어 있으면 ``default``.
 
@@ -144,6 +177,9 @@ def query_log_switch(env_names: tuple[str, ...], default: bool = False) -> bool:
     return default
 
 
+# ==============================================================
+# SQL·Cypher logger 에 터미널·파일 handler 연결
+# ==============================================================
 def attach_query_log_handlers(*, terminal: bool = True, file: bool = True,
                               file_path: str | Path | None = None,
                               max_bytes: int = 10 * 1024 * 1024, backup_count: int = 5) -> None:
@@ -190,6 +226,9 @@ def attach_query_log_handlers(*, terminal: bool = True, file: bool = True,
         _start_current_request("sql")
 
 
+# ==============================================================
+# 연결한 logger 를 기본 상태로 복원
+# ==============================================================
 def detach_query_log_handlers() -> None:
     """``attach_query_log_handlers`` 가 켠 logger만 표준 기본값으로 되돌린다.
 
@@ -215,6 +254,9 @@ NOISY_LIBRARY_LOGGERS = ("httpx", "httpcore", "openai", "nemoguardrails", "langf
                          "langchain_openai", "langgraph", "urllib3", "asyncio", "opentelemetry", "fastembed", "hpack")        # 기본에서 WARNING 이상만 보일 외부 라이브러리 logger
 
 
+# ==============================================================
+# 환경 변수의 로그 수준 이름을 숫자로 변환
+# ==============================================================
 def terminal_log_level(env_name: str = "LOG_LEVEL", default: str = "INFO") -> int:
     """환경변수의 로그 수준 이름(DEBUG·INFO·WARNING·ERROR)을 숫자로 바꾼다. 비었거나 알 수 없는 값은 ``default`` 를 쓴다."""
     for text in (os.getenv(env_name, "").strip().upper(), default.upper()):
@@ -224,6 +266,9 @@ def terminal_log_level(env_name: str = "LOG_LEVEL", default: str = "INFO") -> in
     return logging.INFO
 
 
+# ==============================================================
+# 업무 패키지 진행 로그의 터미널 출력 설정
+# ==============================================================
 def configure_terminal_logging(app_logger_names: tuple[str, ...], *, env_name: str = "LOG_LEVEL", default: str = "INFO") -> int:
     """업무 패키지의 진행 로그만 터미널에 읽기 쉽게 보이도록 logging 을 설정하고 적용한 수준을 반환한다.
 
@@ -251,6 +296,9 @@ def configure_terminal_logging(app_logger_names: tuple[str, ...], *, env_name: s
     return level
 
 
+# ==============================================================
+# 터미널에 보일 요청 시작 한 줄 생성
+# ==============================================================
 def format_request_start(request_id: str, mode: str, question: str | None = None) -> str:
     """터미널에 보여 줄 요청 시작 한 줄. 질문은 ``safe_question_text`` 규칙으로 40자까지만 보인다."""
     text = _safe_question(question)
@@ -259,6 +307,9 @@ def format_request_start(request_id: str, mode: str, question: str | None = None
     return f"요청 시작 REQUEST_ID={request_id} 모드={mode}" + (f" 질문: {text}" if text else "")
 
 
+# ==============================================================
+# 터미널에 보일 요청 종료 요약 생성
+# ==============================================================
 def format_request_summary(*, request_id: str, status: str, total_seconds: float, agents: list[dict] | tuple = (),
                            guard_checks: list[dict] | tuple = (), verification: list[dict] | tuple = (),
                            recovery: str | None = None, query_kind: str = "", query_calls: int = 0,
@@ -286,6 +337,9 @@ def format_request_summary(*, request_id: str, status: str, total_seconds: float
     return "\n".join(lines)
 
 
+# ==============================================================
+# 로그에 남겨도 되는 질문 한 줄 반환
+# ==============================================================
 def safe_question_text(question: str | None) -> str | None:
     """터미널·파일 로그에 한 줄로 보여 줄 질문(민감 정보 가능성이 있으면 생략 문구). ``log_request`` 의 QUESTION 과 같은 규칙이다."""
     return _safe_question(question)
@@ -295,6 +349,9 @@ def safe_question_text(question: str | None) -> str | None:
 
 
 # region 3. 요청 단위 로그 구분 (REQUEST START / END)
+# ==============================================================
+# 요청 한 건의 로그 정보
+# ==============================================================
 @dataclass
 class RequestLog:
     """질문(검색) 요청 한 건의 로그 정보. 요청마다 새로 만들어지며 쿼리 순번은 SQL·Cypher 파일별로 센다."""
@@ -317,6 +374,9 @@ _REQUEST_RULE = "=" * 72
 _COMMENT = {"sql": "--", "cypher": "//"}                                                                                                                         # 파일 종류별 주석 기호
 
 
+# ==============================================================
+# 요청 블록을 쓸 파일 logger 반환
+# ==============================================================
 def _file_logger(kind: str) -> logging.Logger | None:
     """요청 블록을 쓸 파일 handler 가 붙은 logger. 붙어 있지 않으면 None (그 파일에는 아무것도 쓰지 않는다)."""
     if kind == "sql":
@@ -328,6 +388,9 @@ def _file_logger(kind: str) -> logging.Logger | None:
     return logger if marked else None
 
 
+# ==============================================================
+# 요청 블록을 주석 형식으로 파일에 기록
+# ==============================================================
 def _write_block(kind: str, lines: list[str]) -> None:
     logger = _file_logger(kind)
     if logger is None:
@@ -337,6 +400,9 @@ def _write_block(kind: str, lines: list[str]) -> None:
     logger.info("%s", text, extra={"request_block": True})
 
 
+# ==============================================================
+# 민감 가능성이 없는 질문만 반환
+# ==============================================================
 def _safe_question(question: str | None) -> str | None:
     """민감 정보 가능성이 없는 질문만 한 줄로 돌려준다. 가능성이 있으면 생략 안내 문구를 돌려준다."""
     if not question:
@@ -351,6 +417,9 @@ def _safe_question(question: str | None) -> str | None:
     return text if len(text) <= 200 else text[:200] + "..."
 
 
+# ==============================================================
+# 요청의 START 블록을 파일별로 한 번 기록
+# ==============================================================
 def _start_block(request: RequestLog, kind: str) -> None:
     """이 요청의 START 블록을 파일 종류별로 한 번만 쓴다. 파일 handler 가 나중에 붙어도 그때 쓴다."""
     if kind in request.started_kinds or _file_logger(kind) is None:
@@ -366,6 +435,9 @@ def _start_block(request: RequestLog, kind: str) -> None:
     _write_block(kind, lines)
 
 
+# ==============================================================
+# 늦게 붙은 handler 에 START 블록 기록
+# ==============================================================
 def _start_current_request(kind: str) -> None:
     """요청 중 파일 handler를 붙였으면 다음 DB 작업 전에 START를 기록한다."""
     request = _current_request.get()
@@ -374,6 +446,9 @@ def _start_current_request(kind: str) -> None:
             _start_block(request, kind)
 
 
+# ==============================================================
+# END 블록에 남길 예외 종류 보관
+# ==============================================================
 def mark_request_failed(error: BaseException) -> None:
     """호출자가 예외를 오류 결과로 변환할 때 END에 기록할 예외 종류만 보관한다."""
     request = _current_request.get()
@@ -381,6 +456,9 @@ def mark_request_failed(error: BaseException) -> None:
         request.error_type = type(error).__name__
 
 
+# ==============================================================
+# 요청의 END 블록 기록
+# ==============================================================
 def _end_block(request: RequestLog) -> None:
     elapsed = perf_counter() - request.started
     for kind in sorted(request.started_kinds):
@@ -394,6 +472,9 @@ def _end_block(request: RequestLog) -> None:
     request.started_kinds.clear()
 
 
+# ==============================================================
+# 요청 한 건을 로그에서 구분하는 context manager
+# ==============================================================
 @contextmanager
 def log_request(project: str, module: str, mode: str, question: str | None = None) -> Iterator[RequestLog]:
     """질문(검색) 요청 한 건을 SQL·Cypher 파일 로그에서 구분한다. 예외가 나도 REQUEST END 를 남기고 예외는 그대로 전달한다.
@@ -420,6 +501,9 @@ def log_request(project: str, module: str, mode: str, question: str | None = Non
             _current_request.reset(token)
 
 
+# ==============================================================
+# 함수를 log_request 로 감싸는 decorator 생성
+# ==============================================================
 def logged_request(
     project: str, module: str, mode: str | Callable[[dict], str] = "", *,
     question_param: str = "question",
@@ -432,9 +516,15 @@ def logged_request(
     ``search_only`` 인자가 있으면 MODE 뒤에 SEARCH_ONLY / ANSWER 를 붙인다.
     파일 경로를 지정하면 첫 요청이 DB에 도달하기 전 실패해도 시작과 종료를 남긴다.
     """
+    # ==============================================================
+    # 대상 함수를 요청 로그로 감싼 함수 반환
+    # ==============================================================
     def decorate(function):
         signature = inspect.signature(function)
 
+        # ==============================================================
+        # 인자를 읽어 요청 로그 안에서 원래 함수 실행
+        # ==============================================================
         @functools.wraps(function)
         def wrapper(*args, **kwargs):
             try:
@@ -457,6 +547,9 @@ def logged_request(
     return decorate
 
 
+# ==============================================================
+# 쿼리 로그에 붙일 요청 순번 문자열 반환
+# ==============================================================
 def request_query_suffix(kind: str, *, advance: bool) -> str:
     """쿼리 로그 한 건 뒤에 붙일 `` SEQ=n REQUEST_ID=...``. 요청 밖이거나 파일 로그가 꺼져 있으면 빈 문자열.
 
