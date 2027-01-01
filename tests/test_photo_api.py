@@ -4,6 +4,7 @@ import io                                                                       
 import json                                                                                                           # 가짜 모델 응답
 import logging                                                                                                        # 로그 검사
 
+import httpx                                                                                                          # 가짜 GPU 서버 응답
 import pytest                                                                                                         # 테스트 도구
 from fastapi.testclient import TestClient                                                                             # 앱 호출
 from PIL import Image                                                                                                 # 시험 이미지
@@ -40,7 +41,8 @@ def client(monkeypatch):
 # ==============================================================
 def answer(monkeypatch, kind, *fields):
     rows = [{"name": name, "value": value, "basis": basis} for name, value, basis in fields]
-    monkeypatch.setattr(photo_reader, "ask_model", lambda _: json.dumps({"photoKind": kind, "fields": rows}))
+    text = json.dumps({"photoKind": kind, "fields": rows})
+    monkeypatch.setattr(photo_reader, "ask_model", lambda *_: (text, None))
 
 
 def test_label_keeps_read_and_guess(client, monkeypatch):
@@ -71,7 +73,7 @@ def test_nothing_to_use_is_unreadable(client, monkeypatch, kind, fields):
     (b"\xff\xd8\xff\xc0\x00\x08\x08\x00\x10\x00\x10\x01broken", "image/jpeg", 400, "INVALID_PHOTO"),
     (jpeg(tail=b"0" * photo_reader.MAX_BYTES), "image/jpeg", 413, "PHOTO_TOO_LARGE")])
 def test_bad_photo_is_rejected_before_the_model(client, monkeypatch, body, content_type, status, code):
-    monkeypatch.setattr(photo_reader, "ask_model", lambda _: pytest.fail("모델을 부르면 안 돼요"))
+    monkeypatch.setattr(photo_reader, "ask_model", lambda *_: pytest.fail("모델을 부르면 안 돼요"))
     response = client.post(PHOTOS, content=body, headers=HEADERS | {"Content-Type": content_type})
     assert (response.status_code, response.json()["error"]["code"]) == (status, code)
 
@@ -81,7 +83,7 @@ def test_requires_internal_token(client):
 
 
 def test_model_failure_hides_photo_and_detail(client, monkeypatch, caplog):
-    def broken(data):
+    def broken(data, *_):
         raise RuntimeError(f"http://gpu.invalid {data!r}")
     monkeypatch.setattr(photo_reader, "ask_model", broken)
     caplog.set_level(logging.DEBUG)
@@ -108,3 +110,63 @@ def test_large_photo_is_sent_as_overview_and_four_tiles():
 
 def test_small_photo_is_not_tiled():
     assert len(photo_reader.tiles(jpeg(600, 400))) == 1
+
+
+# ==============================================================
+# 모델의 JSON 글과, 지정한 조각만 확률이 낮은 토큰 목록
+# ==============================================================
+def reply(values, low=""):
+    rows = [{"name": name, "value": value, "basis": "READ"} for name, value in values.items()]
+    text = json.dumps({"photoKind": "DOCUMENT", "fields": rows}, ensure_ascii=False)
+    pieces = text.replace(low, f"\0{low}\0").split("\0") if low else [text]
+    return text, [{"token": piece, "bytes": list(piece.encode()), "logprob": -2.0 if piece == low else -0.01}
+                  for piece in pieces if piece]
+
+
+def bases(view):
+    return {field.name: field.basis for field in view.fields}
+
+
+def test_low_probability_value_becomes_guess(monkeypatch):
+    monkeypatch.setattr(photo_reader, "ask_model", lambda *_: reply({"productName": "통아몬드", "spec": "90g"}, "아몬"))
+    assert bases(photo_reader.read(jpeg())) == {"productName": "GUESS", "spec": "READ"}
+
+
+def test_without_probabilities_the_photo_is_read_twice(monkeypatch):
+    answers = [reply({"material": "설탕, 우유", "spec": "90g"})[0], reply({"material": "설탕, 유유", "spec": "90 g"})[0]]
+    monkeypatch.setattr(photo_reader, "ask_model", lambda *_: (answers.pop(0), None))
+    assert bases(photo_reader.read(jpeg())) == {"material": "GUESS", "spec": "READ"}
+    assert answers == []
+
+
+def test_failed_second_reading_marks_everything_guess(monkeypatch):
+    answers = [reply({"spec": "90g"})[0]]
+    monkeypatch.setattr(photo_reader, "ask_model", lambda *_: (answers.pop(0), None))
+    assert bases(photo_reader.read(jpeg())) == {"spec": "GUESS"}
+
+
+def test_server_that_rejects_logprobs_is_asked_without_them(monkeypatch):
+    sent = []
+
+    def post(url, json, **_):
+        sent.append("logprobs" in json)
+        request = httpx.Request("POST", url)
+        if "logprobs" in json:
+            return httpx.Response(400, json={"error": {"param": "logprobs"}}, request=request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]}, request=request)
+
+    monkeypatch.setattr(photo_reader, "local_settings",
+                        lambda: {"HYEMI_BASE_URL": "http://gpu.invalid/v1", "HYEMI_API_KEY": "k", "HYEMI_MODEL": "m"})
+    monkeypatch.setattr(photo_reader, "_no_logprobs", set())
+    monkeypatch.setattr(photo_reader.httpx, "post", post)
+    assert photo_reader.ask_model([b"x"]) == ("{}", None)
+    assert photo_reader.ask_model([b"x"]) == ("{}", None)
+    assert sent == [True, False, False]
+
+
+def test_exif_orientation_is_applied():
+    exif = Image.Exif()
+    exif[274] = 6
+    buffer = io.BytesIO()
+    Image.new("RGB", (600, 400), "white").save(buffer, "JPEG", exif=exif)
+    assert Image.open(io.BytesIO(photo_reader.tiles(buffer.getvalue())[0])).size == (400, 600)
