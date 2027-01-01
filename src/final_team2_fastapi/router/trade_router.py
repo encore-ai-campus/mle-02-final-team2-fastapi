@@ -2,11 +2,13 @@ import logging                                                                  
 from typing import Annotated                                                                                              # 타입에 검증 조건 부착
 
 from fastapi import APIRouter, Header, Query, Request                                                                     # 라우터, 헤더·쿼리 파라미터, 요청 객체
+from fastapi.concurrency import run_in_threadpool                                                                         # 막히는 작업을 스레드에서 실행
 
 from final_team2_fastapi.schemas.envelope import Envelope                                                                 # 공통 응답 틀
+from final_team2_fastapi.schemas.photo import TradePhotoView                                                              # 사진 읽기 응답 모델
 from final_team2_fastapi.schemas.trade import TradeJobAccepted, TradeJobRequest, TradeJobView, TradeSourceView            # 질문 작업 요청·응답 모델
 from final_team2_fastapi.schemas.usage import OpenAIUsageView                                                             # 사용량 응답 모델
-from final_team2_fastapi.service import trade_engine, trade_jobs, usage                                                   # 엔진, 작업 큐, 사용량 서비스
+from final_team2_fastapi.service import photo_reader, trade_engine, trade_jobs, usage                                     # 사진 읽기, 엔진, 작업 큐, 사용량 서비스
 from final_team2_fastapi.service.api_error import ApiError                                                                # 코드가 있는 오류
 
 router = APIRouter(prefix="/internal/v1/trade", tags=["trade"])                                                           # 백엔드 전용 질문 API 라우터
@@ -24,6 +26,24 @@ def create_job(body: TradeJobRequest, request: Request,                         
     job = trade_jobs.submit(body, request.state.request_id, member_id)                                                    # 작업 큐에 등록
     return Envelope(request_id=request.state.request_id, status="SUCCESS",                                                # 접수한 작업의 ID 와 상태 반환
                     data=TradeJobAccepted(job_id=job.job_id, job_status=job.status))
+
+
+# ==============================================================
+# 사진 한 장 읽기. 본문은 JPEG 파일 그대로이며 저장하지 않음
+# ==============================================================
+@router.post("/photos", operation_id="readTradePhoto", summary="사진에서 품명·재질·용도 읽기",
+             openapi_extra={"requestBody": {"required": True, "content": {
+                 "image/jpeg": {"schema": {"type": "string", "format": "binary"}}}}})
+async def read_photo(request: Request) -> Envelope[TradePhotoView]:
+    if request.headers.get("Content-Type", "").split(";")[0].strip() != "image/jpeg":
+        raise ApiError(400, "INVALID_PHOTO", "JPEG 사진만 받습니다.")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > photo_reader.MAX_BYTES:
+            raise ApiError(413, "PHOTO_TOO_LARGE", "사진이 너무 큽니다.")
+    view = await run_in_threadpool(photo_reader.read, bytes(data))
+    return Envelope(request_id=request.state.request_id, status="SUCCESS", data=view)
 
 
 # ==============================================================
