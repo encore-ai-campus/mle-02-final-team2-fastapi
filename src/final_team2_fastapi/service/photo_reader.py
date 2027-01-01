@@ -1,6 +1,8 @@
 """사진 한 장에서 품명·재질·용도 등을 읽는다. 사진은 저장하지 않고 로그에도 남기지 않는다.
 
 모델은 이미지 크기와 관계없이 약 256토큰만 보므로, 전체와 네 조각으로 나눠 보내야 작은 글씨를 읽는다.
+확실히 읽지 못한 항목은 GUESS 로 낮춘다. 토큰 확률을 주는 서버(운영의 8080)에서는 확률로 가리고,
+거절하는 서버(게이트웨이)에서는 조각을 다르게 해 한 번 더 읽어 두 값이 다른 항목을 낮춘다.
 답변 LLM 설정(TRADE_LLM_PROVIDER)과 관계없이 자체 GPU 서버만 쓴다. 사진을 외부 API 로 보내지 않는다.
 openai 라이브러리는 추적 도구(Langfuse)가 호출을 기록할 수 있어 쓰지 않고 HTTP 로 직접 부른다.
 """
@@ -9,12 +11,14 @@ import base64                                                                   
 import io                                                                                                             # 메모리에서 이미지 다루기
 import json                                                                                                           # 모델 응답 해석
 import logging                                                                                                        # 서버 로그
+import math                                                                                                           # 로그 확률을 확률로
+import re                                                                                                             # 응답 글에서 값 찾기
 import struct                                                                                                         # JPEG 머리 읽기
 import threading                                                                                                      # 한 번에 한 장
 import time                                                                                                           # 처리 시간 측정
 
 import httpx                                                                                                          # GPU 서버 호출
-from PIL import Image                                                                                                 # 조각 만들기
+from PIL import Image, ImageOps                                                                                       # 방향 바로잡기와 조각 만들기
 
 from final_team2_fastapi.schemas.photo import PhotoField, TradePhotoView                                              # 응답 모델
 from final_team2_fastapi.service.api_error import ApiError                                                            # 코드가 있는 오류
@@ -29,10 +33,15 @@ CALL_SECONDS = 25                                                               
 TILE_SIDE = 768                                                                                                       # 모델에 보내는 조각의 긴 변 px
 TILE_QUALITY = 65                                                                                                     # 조각 5개의 요청이 1MB 를 넘지 않게 (게이트웨이 nginx 한도)
 TILE_RATIO = 0.55                                                                                                     # 조각 하나가 덮는 가로·세로 비율 (경계의 글자가 잘리지 않게 겹침)
+SECOND_RATIO = 0.62                                                                                                   # 두 번째 읽기의 조각 비율 (첫 번째와 다르게 잘라 비교)
+SECOND_QUALITY = 70                                                                                                   # 두 번째 읽기의 JPEG 품질
+SECOND_MIN_SECONDS = 3                                                                                                # 남은 시간이 이보다 짧으면 두 번째 읽기를 하지 않음
+SURE = 0.6                                                                                                            # 값 안의 가장 낮은 토큰 확률이 이보다 작으면 추정 (시험 사진: 틀린 값 0.55 이하, 맞은 값 0.63 이상)
 MAX_VALUE = 300                                                                                                       # 항목 하나의 글자 수 상한
 NAMES = ("productName", "material", "use", "spec", "model")                                                           # 항목 순서
 
 _slot = threading.Semaphore(1)                                                                                        # VRAM 여유가 작아 사진은 한 장씩 처리
+_no_logprobs: set[str] = set()                                                                                        # 토큰 확률을 거절한 서버 주소
 
 PROMPT = """사진 한 장을 보고 수입 물품의 품목분류에 쓸 정보를 뽑으세요.
 먼저 photoKind 를 정합니다.
@@ -92,14 +101,15 @@ def check(data: bytes) -> None:
 # ==============================================================
 # 전체 1장과 네 조각의 JPEG. 다시 저장하므로 원본의 부가 정보(EXIF)는 남지 않음. 깨진 파일이면 ApiError
 # ==============================================================
-def tiles(data: bytes) -> list[bytes]:
+def tiles(data: bytes, ratio: float = TILE_RATIO, quality: int = TILE_QUALITY) -> list[bytes]:
     try:
         with Image.open(io.BytesIO(data), formats=["JPEG"]) as source:
-            image = source.convert("RGB")
-    except (OSError, ValueError):
+            # 화면은 바로 세워 보내지만, EXIF 가 남은 사진도 같은 방향으로 읽는다.
+            image = ImageOps.exif_transpose(source).convert("RGB")
+    except (OSError, ValueError, SyntaxError):
         raise ApiError(400, "INVALID_PHOTO", "읽을 수 없는 사진입니다.") from None
     width, height = image.size
-    w, h = round(width * TILE_RATIO), round(height * TILE_RATIO)
+    w, h = round(width * ratio), round(height * ratio)
     boxes = [(0, 0, width, height)]
     if max(width, height) > TILE_SIDE:  #: 작은 사진은 나눠도 더 보이는 것이 없음
         boxes += [(x, y, x + w, y + h) for y in (0, height - h) for x in (0, width - w)]
@@ -108,15 +118,15 @@ def tiles(data: bytes) -> list[bytes]:
         part = image.crop(box)
         part.thumbnail((TILE_SIDE, TILE_SIDE))
         buffer = io.BytesIO()
-        part.save(buffer, "JPEG", quality=TILE_QUALITY)
+        part.save(buffer, "JPEG", quality=quality)
         parts.append(buffer.getvalue())
     return parts
 
 
 # ==============================================================
-# GPU 서버에 사진과 지시를 보내고 JSON 글을 받음
+# GPU 서버에 사진과 지시를 보내고 (JSON 글, 토큰 확률) 을 받음. 확률을 못 받는 서버면 확률은 None
 # ==============================================================
-def ask_model(images: list[bytes]) -> str:
+def ask_model(images: list[bytes], seconds: float = CALL_SECONDS) -> tuple[str, list[dict] | None]:
     values = local_settings()                                                                                         # 설정이 없으면 ValueError
     body = {
         "model": values["HYEMI_MODEL"], "temperature": 0, "max_tokens": 900, "chat_template_kwargs": THINKING_OFF,
@@ -127,10 +137,18 @@ def ask_model(images: list[bytes]) -> str:
               for image in images),
         ]}],
     }
-    response = httpx.post(values["HYEMI_BASE_URL"].rstrip("/") + "/chat/completions", json=body,
-                          headers={"Authorization": f"Bearer {values['HYEMI_API_KEY']}"}, timeout=CALL_SECONDS)
+    url = values["HYEMI_BASE_URL"].rstrip("/") + "/chat/completions"
+    headers = {"Authorization": f"Bearer {values['HYEMI_API_KEY']}"}
+    if url not in _no_logprobs:
+        response = httpx.post(url, json={**body, "logprobs": True}, headers=headers, timeout=seconds)
+        if response.status_code != 400 or "logprobs" not in response.text:
+            response.raise_for_status()
+            choice = response.json()["choices"][0]
+            return choice["message"]["content"], (choice.get("logprobs") or {}).get("content") or None
+        _no_logprobs.add(url)                                                                                         # 게이트웨이는 logprobs 를 거절한다
+    response = httpx.post(url, json=body, headers=headers, timeout=seconds)
     response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"]
+    return response.json()["choices"][0]["message"]["content"], None
 
 
 # ==============================================================
@@ -151,6 +169,65 @@ def parse(text: str) -> TradePhotoView:
 
 
 # ==============================================================
+# 토큰 확률이 낮은 값이 있는 항목 이름. 값의 위치를 찾지 못하면 모든 항목
+# ==============================================================
+def doubtful_by_probability(text: str, tokens: list[dict]) -> set[str]:
+    raw, spans = b"", []
+    for token in tokens:
+        piece = bytes(token.get("bytes") or token["token"].encode())
+        spans.append((len(raw), len(raw) + len(piece), math.exp(token["logprob"])))
+        raw += piece
+    rows = json.loads(text)["fields"]
+    values = list(re.finditer(rb'"value"\s*:\s*"((?:\\.|[^"\\])*)"', raw))
+    if len(values) != len(rows):
+        return set(NAMES)
+    doubtful, seen = set(), set()
+    for row, found in zip(rows, values):
+        if row["name"] in seen:                                                                                       # parse 는 이름마다 첫 값만 쓴다
+            continue
+        seen.add(row["name"])
+        start, end = found.span(1)
+        if any(chance < SURE for first, last, chance in spans if last > start and first < end):
+            doubtful.add(row["name"])
+    return doubtful
+
+
+# ==============================================================
+# 두 번 읽은 값이 다른 항목 이름. 띄어쓰기와 문장 부호 차이는 같은 값으로 봄
+# ==============================================================
+def doubtful_by_reread(view: TradePhotoView, other: TradePhotoView) -> set[str]:
+    def plain(value: str) -> str:
+        return re.sub(r"[\s,()\[\]'\"·:/-]+", "", value).lower()
+
+    again = {field.name: plain(field.value) for field in other.fields}
+    return {field.name for field in view.fields if again.get(field.name) != plain(field.value)}
+
+
+# ==============================================================
+# 읽고, 확실하지 않은 항목을 GUESS 로 낮춤. 두 번째 읽기를 못 하면 모두 GUESS
+# ==============================================================
+def read_and_mark(data: bytes, images: list[bytes]) -> TradePhotoView:
+    started = time.monotonic()
+    text, tokens = ask_model(images)
+    view = parse(text)
+    if not view.fields:
+        return view
+    if tokens is not None:
+        doubtful = doubtful_by_probability(text, tokens)
+    else:
+        doubtful = set(NAMES)
+        left = CALL_SECONDS - (time.monotonic() - started)                                                            # 두 번을 합쳐 제한 안에 끝냄
+        if left >= SECOND_MIN_SECONDS:
+            try:
+                again = parse(ask_model(tiles(data, SECOND_RATIO, SECOND_QUALITY), left)[0])
+                doubtful = doubtful_by_reread(view, again)
+            except Exception as error:
+                logger.warning("두 번째 읽기 실패: type=%s", type(error).__name__)
+    fields = [field.model_copy(update={"basis": "GUESS"}) if field.name in doubtful else field for field in view.fields]
+    return view.model_copy(update={"fields": fields})
+
+
+# ==============================================================
 # 사진 한 장 읽기. 다른 사진을 처리 중이면 잠시 기다리고, 그래도 안 되면 BUSY
 # ==============================================================
 def read(data: bytes) -> TradePhotoView:
@@ -160,7 +237,7 @@ def read(data: bytes) -> TradePhotoView:
         raise ApiError(429, "BUSY", "처리 중인 사진이 많습니다. 잠시 뒤 다시 시도해 주세요.")
     started = time.monotonic()
     try:
-        view = parse(ask_model(images))
+        view = read_and_mark(data, images)
     except Exception as error:
         logger.error("사진 읽기 실패: type=%s", type(error).__name__)                                                 # 예외 글에는 주소나 내용이 섞일 수 있어 종류만
         raise ApiError(503, "LLM_UNAVAILABLE", "지금 사진을 읽을 수 없습니다. 잠시 뒤 다시 시도해 주세요.") from None
