@@ -81,7 +81,7 @@ class TradeResultView(CamelModel):
     tree: dict[str, Any] | None = Field(default=None,
         title="번호 고르기 트리. items[{id, name, selected, hints, nodes[{key, code, label, pick, hints, children}]}]")
     hs_candidates: list[dict[str, Any]] = Field(default_factory=list)                            # 품목번호 후보
-    evidence: list[dict[str, Any]] = Field(default_factory=list, title="근거. kind 가 tariff 면 territory, sourceAsOf, rates(세율 행) 포함")
+    evidence: list[dict[str, Any]] = Field(default_factory=list, title="근거. kind 가 tariff 면 territory, territoryName, sourceAsOf, rates(세율 행), 아니면 text(원문) 포함")
     national_codes: list[dict[str, Any]] = Field(default_factory=list)                           # 국내 세번 목록
     gaps: list[str] = Field(default_factory=list)                                                # 부족한 정보
     notices: list[str] = Field(default_factory=list)                                             # 안내 문구

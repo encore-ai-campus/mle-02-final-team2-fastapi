@@ -82,7 +82,7 @@ def test_job_result_and_follow_up(client, monkeypatch):
     assert first["result"]["needsMoreFacts"] is True
     assert first["result"]["questions"] == [{"id": "q1", "yesFact": "네"}]
     assert first["result"]["nationalCodes"] == [{"hs6": "851830", "codes": [{"code": "8518300000", "name": "이어폰"}]}]
-    assert "text" not in first["result"]["evidence"][0]
+    assert first["result"]["evidence"][0]["text"] == "본문"
 
     body = {"question": "무선이에요", "previousJobId": first["jobId"]}                                                      # 앞 작업에 대한 답
     second = wait_done(client, client.post(JOBS, json=body, headers=HEADERS).json()["data"]["jobId"])

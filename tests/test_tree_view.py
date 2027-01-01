@@ -1,6 +1,6 @@
-"""번호 고르기 트리가 응답에 담기는지 확인한다."""
+"""번호 고르기 트리와 근거 원문이 응답에 담기는지 확인한다."""
 
-from final_team2_fastapi.service import trade_engine                                                       # 응답 변환
+from final_team2_fastapi.service import tariff_view, trade_engine                                                       # 응답 변환
 
 
 # ==============================================================
@@ -40,3 +40,14 @@ def test_tree_starts_at_chapter():
 # ==============================================================
 def test_no_tree_without_candidates():
     assert trade_engine.to_view({"status": "ANSWERED", "answer": "답"}).tree is None
+
+
+# ==============================================================
+# 사례 근거에는 원문이, 세율 근거에는 영역 이름이 담기는지
+# ==============================================================
+def test_evidence_text_and_territory():
+    case = tariff_view.evidence_view({"id": "C:1", "kind": "case", "title": "사례", "locator": "1", "text": "원문"})
+    tariff = tariff_view.evidence_view({"id": "TARIFF:KOR:851830", "kind": "tariff", "title": "관세율", "locator": "",
+                                        "territory_name": "한국", "text": "표", "rates": []})
+    assert case["text"] == "원문"
+    assert tariff["territoryName"] == "한국" and "text" not in tariff
