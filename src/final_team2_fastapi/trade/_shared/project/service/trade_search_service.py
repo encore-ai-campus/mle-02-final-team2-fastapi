@@ -65,6 +65,14 @@ RULE_HS_PROMPT = """
 - [규정 단계]에 "물품 전체"의 호가 있으면 같은 물품의 참고 사례가 없어도 component 를 "전체"로 하고 그 호 아래 번호를 고르세요. 구성품마다의 번호도 참고용으로 따로 고릅니다.
 - 참고 사례가 결정한 번호는 물품·재질·용도가 같을 때만 근거로 삼고, 사례에 나왔다는 이유만으로 고르지 마세요.""" + STEP_RULE
 
+# 영유아용 조제식료품(1901.10)은 대상이 적힌 질문에서만 후보로 남김 (영양강화 식품에 모델이 고른 일이 있음)
+INFANT_ONLY = ("190110",)
+INFANT_WORDS = re.compile(r"영유아|유아|영아|아기|신생아|베이비|이유식|조제\s*분유")  # "탈지분유" 의 분유는 해당하지 않음
+
+
+def allowed_for(code: str, question: str) -> bool:
+    return code not in INFANT_ONLY or bool(INFANT_WORDS.search(question))
+
 
 # 사례 원문이 인용한 해석 규정 (원문은 글자 사이 공백이 없을 수 있어 공백을 지우고 찾는다)
 CITED_GENERAL_RULE = re.compile(r"통칙(?:의)?제?([1-7])")                                                                      # 질문·사례 원문이 인용한 해석 통칙 번호를 찾음
@@ -570,7 +578,7 @@ class TradeSearchService:
             code = re.sub(r"\D", "", item.hs6)[:6]                                                                         # 모델 출력의 숫자만 취하고 HS6 여섯 자리로 정규화
             row = self.corpus.heading_by_code.get(code)
 
-            if code in pool and row:                                                                                       # 모델이 고른 번호를 원래 후보와 품명 색인 양쪽에서 확인
+            if code in pool and row and allowed_for(code, question):                                                       # 모델이 고른 번호를 원래 후보와 품명 색인 양쪽에서 확인
                 selected.append({"component": item.component, "hs6": code, "name": heading_label(row),                     # 후보 풀과 현재 품명 자료를 재검증한 코드만 출력 후보로 보존
                                  "reason": item.reason, "basis": ", ".join(dict.fromkeys(pool[code])), "quote": item.quote.strip(),
                                  "entries": item.entries})
