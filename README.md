@@ -92,6 +92,7 @@ llama-server -m embeddinggemma-300M-Q8_0.gguf --embeddings -c 2048 -b 2048 -ub 2
 | `POST /internal/v1/trade/jobs` | 질문 접수. `202` 와 `jobId` 를 돌려준다 |
 | `GET /internal/v1/trade/sources` | 근거 자료의 출처와 이용 조건 |
 | `GET /internal/v1/trade/jobs/{jobId}` | 상태(`QUEUED`, `RUNNING`, `DONE`, `FAILED`), 진행 단계, 결과 |
+| `POST /internal/v1/trade/photos` | 사진 한 장(`image/jpeg` 본문, 1.5MB·긴 변 2048px 이하)에서 품명·재질·용도·규격·모델명을 읽는다 |
 
 - 응답은 `{requestId, status, data, error}` 틀이며 `/health` 만 감싸지 않는다.
 - 작업은 메모리에 두고 한 번에 하나씩 처리한다. 재시작하면 사라지고, 끝난 작업은 1시간 보관한다.
@@ -105,6 +106,13 @@ llama-server -m embeddinggemma-300M-Q8_0.gguf --embeddings -c 2048 -b 2048 -ub 2
 번호를 고를 때는 `result.tree` 로 계층(류 → 호 → 소호 → 10자리)을 그릴 수 있다. `pick` 이 있는 노드만 고를 수 있고 `hints` 는 확인할 점이다. 사례 근거(`evidence`)에는 검색한 원문 `text` 가, 세율 근거에는 `territoryName` 이 담긴다.
 
 기준일 연도의 한국 세율 자료가 아직 없으면 가장 최근 연도 자료를 쓰고, `notices` 와 답변에 안내를 붙인다(`evidence` 의 `fallbackYear`). 과거 연도는 대신하지 않는다.
+
+### 사진 읽기
+
+- 답변 LLM 설정과 관계없이 자체 GPU 서버만 쓴다. 사진은 저장하지 않고 로그에 남기지 않는다.
+- 모델은 이미지 한 장을 약 256토큰으로 보므로 전체 1장과 네 조각으로 나눠 보낸다. 사진 한 장씩 처리한다.
+- 글자가 거꾸로이거나 누운 사진은 틀린 글을 지어낼 수 있다. 화면에서 돌려서 보내고, 읽은 값은 사용자가 확인한다.
+- 응답의 `basis` 는 `READ`(적힌 글자) 또는 `GUESS`(추정)이다. `READ` 도 틀릴 수 있다.
 
 ## OpenAI 사용량
 

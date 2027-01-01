@@ -84,6 +84,38 @@
         }
       }
     },
+    "/internal/v1/trade/photos": {
+      "post": {
+        "tags": [
+          "trade"
+        ],
+        "summary": "사진에서 품명·재질·용도 읽기",
+        "operationId": "readTradePhoto",
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_TradePhotoView_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/trade/jobs/{job_id}": {
       "get": {
         "tags": [
@@ -371,6 +403,48 @@
         ],
         "title": "Envelope[TradeJobView]"
       },
+      "Envelope_TradePhotoView_": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "title": "Requestid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePhotoView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "title": "Envelope[TradePhotoView]"
+      },
       "Envelope_list_TradeSourceView__": {
         "properties": {
           "requestId": {
@@ -561,6 +635,40 @@
           "days"
         ],
         "title": "OpenAIUsageView"
+      },
+      "PhotoField": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "productName",
+              "material",
+              "use",
+              "spec",
+              "model"
+            ],
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "READ",
+              "GUESS"
+            ],
+            "title": "READ 는 적힌 글자를 읽은 값, GUESS 는 사진으로 추정한 값"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value",
+          "basis"
+        ],
+        "title": "PhotoField"
       },
       "TradeCodeOption": {
         "properties": {
@@ -758,6 +866,31 @@
           "jobStatus"
         ],
         "title": "TradeJobView"
+      },
+      "TradePhotoView": {
+        "properties": {
+          "photoKind": {
+            "type": "string",
+            "enum": [
+              "DOCUMENT",
+              "OBJECT",
+              "UNREADABLE"
+            ],
+            "title": "Photokind"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoField"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "photoKind"
+        ],
+        "title": "TradePhotoView"
       },
       "TradeResultView": {
         "properties": {
