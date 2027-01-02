@@ -130,7 +130,7 @@ src/final_team2_fastapi/
   schemas/     요청·응답 모양
   trade/       품목분류 엔진
     engines/   엔진 2종
-    _shared/   엔진끼리 같이 쓰는 파일
+    core/      엔진끼리 같이 쓰는 파일
     common/    DB 접속, 임베딩, 로그
 tests/         pytest
 tools/         벡터 적재 도구
@@ -227,9 +227,10 @@ git switch -c restore-engines engines-4-archive
 | `service/trade_verification_service.py` | 답이 근거와 맞는지 판정합니다 |
 | `repository/trade_repository.py` | Neo4j 에서 자료를 읽습니다 |
 | `model/` | 단계 사이에 주고받는 상태와 결과의 형식입니다 |
-| `config.py`, `performance.py`, `main.py` | 상수, 처리 시간 기록, 명령줄 실행입니다 |
+| `engine.py` | 엔진 이름, 저장소, DB 종류를 알려 줍니다 |
+| `config.py`, `main.py` | 이 엔진만 쓰는 상수, 명령줄 실행입니다 |
 
-**다른 폴더와의 연결:** `service/trade_engine.py` 가 부릅니다. 여러 엔진이 같은 코드를 쓰는 부분은 `_shared`, DB 접속과 임베딩은 `common` 에 있습니다. 엔진끼리는 서로 import(다른 파일의 코드를 가져다 쓰기)하지 않습니다.
+**다른 폴더와의 연결:** `service/trade_engine.py` 가 부릅니다. 두 엔진이 같은 코드를 쓰는 부분은 `core`, DB 접속과 임베딩은 `common` 에 있습니다. 엔진끼리는 서로 import(다른 파일의 코드를 가져다 쓰기)하지 않습니다.
 
 기본 엔진에서 질문은 다음 순서로 지나갑니다.
 
@@ -239,25 +240,26 @@ git switch -c restore-engines engines-4-archive
 4. 답변 담당이 답을 만들고 검증 담당이 판정합니다.
 5. 출력 안전 검사를 하고 결과를 돌려줍니다.
 
-### trade/_shared: 엔진 공용 코드
+### trade/core: 엔진 공용 코드
 
-같은 내용을 엔진마다 복사하지 않도록 모았습니다.
-
-| 폴더 | 쓰는 엔진 | 내용 |
-|---|---|---|
-| `all/` | 2종 모두 | 분류 단계, 트리, LLM 접속, 실행 추적 |
-| `project/` | `simple_project`, `simple_project_graph` | 검사를 포함한 분석·검색·근거 등급, 안전 검사 |
-
-`_shared` 안에서 자주 보게 되는 주요 파일은 아래와 같습니다.
+두 엔진이 같이 쓰는 코드입니다. 일반 패키지이므로 `final_team2_fastapi.trade.core` 로 가져다 씁니다.
 
 | 주요 파일 | 역할 |
 |---|---|
-| `all/service/trade_classification_stage_service.py` | 류 → 호 → 소호 → 10자리 단계 전환을 정합니다 |
-| `all/service/trade_candidate_tree_service.py` | 번호 고르기 트리를 만듭니다 |
-| `../core/llm_provider.py` | 답변 LLM 접속 설정입니다 |
-| `project/service/trade_guard_service.py` | 질문·자료·답변의 안전 검사를 합니다 |
+| `engine.py` | 지금 실행 중인 엔진을 기억합니다 |
+| `config.py` | 공통 상수와 로그 경로입니다 |
+| `performance.py`, `tracing.py`, `detail_log.py` | 처리 시간 기록, 실행 추적, 상세 로그입니다 |
+| `llm_provider.py` | 답변 LLM 접속 설정입니다 |
+| `service/trade_search_service.py` | 결정 사례와 규정을 검색합니다 |
+| `service/trade_classification_stage_service.py` | 류 → 호 → 소호 → 10자리 단계 전환을 정합니다 |
+| `service/trade_candidate_tree_service.py` | 번호 고르기 트리를 만듭니다 |
+| `service/trade_guard_service.py` | 질문·자료·답변의 안전 검사를 합니다 |
+| `model/` | 두 엔진이 같이 쓰는 자료 형식입니다 |
 
-**다른 폴더와의 연결:** 각 엔진이 자기 폴더에 없는 모듈을 여기에서 찾습니다. 그래서 `_shared` 의 파일을 고치면 그 파일을 쓰는 모든 엔진이 바뀝니다. 요청은 엔진이 해당 단계에 이르렀을 때 이 코드를 지납니다.
+**다른 폴더와의 연결:** 두 엔진과 `service` 가 부릅니다. `core` 의 파일을 고치면 두 엔진이 모두 바뀝니다.
+
+공용 코드는 로그 폴더, 추적 이름, 저장소를 실행 중인 엔진에서 얻습니다. 새 진입점을 만들 때는 그 함수에 `@ENGINE.bound` 를 붙입니다.
+붙이지 않으면 "실행 중인 엔진이 정해지지 않았어요" 오류가 납니다. 캐시를 새로 둘 때는 키에 엔진 이름을 넣습니다.
 
 ### trade/common: DB 접속, 임베딩, 사용량, 로그
 
