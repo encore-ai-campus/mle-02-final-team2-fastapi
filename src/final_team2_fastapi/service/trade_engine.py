@@ -188,7 +188,7 @@ def to_view(result: dict) -> TradeResultView:
     stale = tariff_view.fallback_notices(documents)                                              # 이전 연도 세율 안내
     asking_now = any(item.status == "ASKING" for item in items) or bool(questions)               # 아직 되묻는 중인지
     if stale and answer and result.get("status") == "ANSWERED" and not asking_now:               # 최종 답일 때만
-        answer = "\n\n".join([answer, *(f"※ {text}" for text in stale)])                         # 본문에 안내 추가
+        answer = "\n\n".join([answer, *(f"※ {text}" for text in stale if text not in answer)])   # 본문에 안내 추가
     return TradeResultView(                                                                      # 응답 조립
         answer_status=result.get("status") or "SEARCH_ONLY",
         answer=answer,

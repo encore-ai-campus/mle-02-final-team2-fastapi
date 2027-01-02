@@ -141,9 +141,9 @@ def fake_repository(engine: str):
     heading = {"edition_label": engine, "hs_code": "850760", "name_en": engine}
 
     return SimpleNamespace(
-        load_policy=lambda: None, close=lambda: None,
+        load_policy=lambda: SimpleNamespace(fallback_year=lambda ids, day: None), close=lambda: None,
         standard_item_lines=lambda policy, code: [line],
-        rates=lambda *_: {},
+        tariff_artifacts=lambda territories: {"KOR": []}, rates_for=lambda *_: {},
         tariff_document=lambda *_: {"rates": [{"national_code": "8507600000", "engine": engine}]},
         load_chunks=lambda policy: [], load_hs_headings=lambda policy: [heading], decision_documents=lambda *_: [])
 
