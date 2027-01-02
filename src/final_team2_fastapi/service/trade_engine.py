@@ -12,7 +12,7 @@ from final_team2_fastapi.schemas.trade import TradeCodeOption, TradeItemView, Tr
 from final_team2_fastapi.service.api_error import ApiError                                     # 코드가 있는 오류
 from final_team2_fastapi.service import tariff_view                                            # 관세율 표시
 
-ENGINES = ("simple", "simple_graph", "simple_project", "simple_project_graph")  # 선택할 수 있는 엔진
+ENGINES = ("simple_project", "simple_project_graph")  # 선택할 수 있는 엔진
 
 
 # ==============================================================

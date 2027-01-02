@@ -100,7 +100,7 @@ def test_failed_call_falls_back_to_keyword_search(monkeypatch, model):
 # SQL 이 선택한 모델의 벡터 컬럼을 쓰는지
 # ==============================================================
 @pytest.mark.parametrize("model, column", [("openai", "EMBEDDING"), ("gemma", "EMBD_GEMMA")])
-@pytest.mark.parametrize("engine", ["simple", "simple_project"])
+@pytest.mark.parametrize("engine", ["simple_project"])
 def test_sql_uses_the_column_of_the_model(monkeypatch, engine, model, column):
     monkeypatch.setenv(embedding.ENV_MODEL, model)
     session = object.__new__(OracleDbSession)                                                  # DB 접속 없이 객체만 생성
@@ -116,7 +116,7 @@ def test_sql_uses_the_column_of_the_model(monkeypatch, engine, model, column):
 # ==============================================================
 # Cypher 가 인덱스 이름을 파라미터로 받는지
 # ==============================================================
-@pytest.mark.parametrize("engine", ["simple_graph", "simple_project_graph"])
+@pytest.mark.parametrize("engine", ["simple_project_graph"])
 def test_cypher_takes_the_index_as_parameter(engine):
     # Cypher 원문
     cypher = (ENGINES / engine / "repository/trade_repository.cypher").read_text(encoding="utf-8")

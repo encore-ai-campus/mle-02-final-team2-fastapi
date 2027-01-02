@@ -129,7 +129,7 @@ src/final_team2_fastapi/
   service/     작업 큐, LLM 선택, 사진 읽기, 응답 변환
   schemas/     요청·응답 모양
   trade/       품목분류 엔진
-    engines/   엔진 4종
+    engines/   엔진 2종
     _shared/   엔진끼리 같이 쓰는 파일
     common/    DB 접속, 임베딩, 로그
 tests/         pytest
@@ -199,14 +199,20 @@ docs/          주석 가이드와 보고서
 
 ### trade/engines: 품목분류 엔진
 
-질문 하나를 받아 근거를 찾고 답과 트리를 만듭니다. `TRADE_ENGINE` 으로 하나를 고릅니다. 검색 방식과 검사 여부가 다릅니다.
+질문 하나를 받아 근거를 찾고 답과 트리를 만듭니다. `TRADE_ENGINE` 으로 하나를 고릅니다. 검색 저장소가 다르고, 안전 검사·검증은 둘 다 합니다.
 
 | 엔진 | 검색 저장소 | 안전 검사·검증 |
 |---|---|---|
-| `simple` | Oracle | 없음 |
-| `simple_graph` | Neo4j | 없음 |
 | `simple_project` | Oracle | 있음 |
 | `simple_project_graph` (기본) | Neo4j | 있음 |
+
+`simple`, `simple_graph`(검사 없는 엔진)는 삭제했습니다. 네 엔진이 모두 있는 마지막 코드는 태그 `engines-4-archive` 에 있습니다.
+옛 엔진은 공용 코드와 함께 동작하므로 폴더만 가져오지 말고 태그 시점 전체를 꺼냅니다. DB·Neo4j 데이터와 서버 설정은 태그에 없습니다.
+
+```bash
+git fetch origin tag engines-4-archive
+git switch -c restore-engines engines-4-archive
+```
 
 기본 엔진의 주요 파일은 아래와 같습니다.
 
@@ -239,10 +245,9 @@ docs/          주석 가이드와 보고서
 
 | 폴더 | 쓰는 엔진 | 내용 |
 |---|---|---|
-| `all/` | 4종 모두 | 분류 단계, 트리, LLM 접속, 실행 추적 |
-| `basic/` | `simple`, `simple_graph` | 분류 조건, 근거 등급, 검색 자료형 |
+| `all/` | 2종 모두 | 분류 단계, 트리, LLM 접속, 실행 추적 |
 | `project/` | `simple_project`, `simple_project_graph` | 검사를 포함한 분석·검색·근거 등급, 안전 검사 |
-| `graph_basic_graph/` | `simple_graph`, `simple_project_graph` | 그래프 자료형 |
+| `graph_basic_graph/` | `simple_project_graph` | 그래프 자료형 |
 
 `_shared` 안에서 자주 보게 되는 주요 파일은 아래와 같습니다.
 
