@@ -322,7 +322,8 @@ uv run --env-file .env mle-02-final-team2-fastapi
 |---|---|---|---|---|
 | `TRADE_INTERNAL_TOKEN` | backend 확인 | 팀장. 로컬은 직접 만들어 backend 와 같게 합니다 | `<32자 이상 임의 문자열>` | 서버가 뜨지 않습니다 |
 | `APP_HOST`, `APP_PORT` | 서버가 받는 주소와 포트 | 기본값 | `127.0.0.1`, `8000` | `127.0.0.1` 과 `8000` 을 씁니다 |
-| `TRADE_ENGINE` | 엔진 선택 | 기본값 | `simple_project_graph` | 기본 엔진을 씁니다 |
+| `TRADE_ENGINE` | 요청에 엔진이 없을 때의 엔진 | 기본값 | `simple_project_graph` | 기본 엔진을 씁니다 |
+| `TRADE_WORKERS` | 동시에 처리하는 질문 수 | 기본값 | `1` | `1` 입니다 |
 | `TRADE_LLM_PROVIDER` | 답변 LLM 종류 | 기본값 | `local` | `local`(자체 서버)입니다 |
 | `TRADE_LLM_FALLBACK_OPENAI` | 자체 서버가 꺼지면 OpenAI 사용 | 팀장에게 확인 | `false` | 넘기지 않습니다 |
 | `HYEMI_BASE_URL`, `HYEMI_API_KEY`, `HYEMI_MODEL` | 자체 LLM 서버 접속 | 팀장 | `https://llm.example.com/v1`, `<키>`, `<모델 이름>` | 답변 서버를 쓸 수 없다고 안내합니다 |
@@ -359,6 +360,9 @@ backend 만 부릅니다. `/internal` 요청에는 `X-Internal-Token` 헤더(요
 | `GET /internal/v1/trade/sources` | 근거 자료의 출처 |
 | `POST /internal/v1/trade/photos` | 사진 한 장 읽기 |
 | `GET /internal/v1/trade/usage` | OpenAI 사용량 |
+
+- 접수할 때 `engine` 에 `simple_project_graph`(Neo4j) 또는 `simple_project`(Oracle)를 고를 수 있습니다. 이어 묻기는 앞 작업의 엔진으로 답합니다.
+- 끝난 작업에는 처리 시간(`elapsedSeconds`)과 LLM·임베딩 호출 목록(`usage`: 제공처, 모델, 용도, 토큰, 시간, 성공 여부)이 담깁니다. 질문과 답의 원문은 담지 않습니다.
 
 API 를 바꾸면 API 명세 파일 `openapi.json` 을 다시 만듭니다.
 

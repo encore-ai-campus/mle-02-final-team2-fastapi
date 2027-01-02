@@ -30,7 +30,8 @@ from final_team2_fastapi.trade.common.background_loop import run_in_background_l
 from final_team2_fastapi.trade.core import detail_log                                          # 차단 원인·검사 원문 상세 로그(켠 경우에만)
 from final_team2_fastapi.trade.core.llm_provider import (LOCAL_ANSWER_TOKENS, THINKING_OFF, is_local_guard,
                                                          local_settings)
-from final_team2_fastapi.trade.common import openai_usage
+from final_team2_fastapi.trade.common import call_usage, openai_usage
+from final_team2_fastapi.trade.core.config import ANSWER_MODEL
 from final_team2_fastapi.trade.core.tracing import note_span, traced                           # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
 from final_team2_fastapi.trade.core.performance import add_guard                               # 요청 성능 기록에 Guardrails 검사 결과를 추가
 from final_team2_fastapi.trade.core.model.state_model import GuardResult                       # Guardrails 판정 자료형
@@ -59,6 +60,7 @@ class GuardMeasure:
     input_tokens: int | None = None   # API 가 알려 준 입력 토큰 합계(제공되지 않으면 None)
     output_tokens: int | None = None  # API 가 알려 준 출력 토큰 합계(제공되지 않으면 None)
     llm_detail: list | None = None    # 상세 로그용: NeMo 가 보낸 프롬프트와 원본 응답
+    calls: list | None = None         # 호출 한 건마다의 용도·모델·토큰·시간 (질문 이력용, 원문 없음)
 
 
 # ==============================================================
@@ -68,15 +70,18 @@ class GuardMeasure:
 # ==============================================================
 async def measure_rails(check: Coroutine[Any, Any, RailsResult], measure: GuardMeasure) -> RailsResult:
     llm_stats_var.set(None)         # 이전 검사의 통계가 섞이지 않게 비움
-    if detail_log.enabled():
-        explain_info_var.set(None)  # 검사마다 새 설명 객체가 만들어지게 비움
+    explain_info_var.set(None)      # 검사마다 새 설명 객체가 만들어지게 비움 (호출별 토큰을 읽음)
 
     try:
         return await check                                                  # 실제 NeMo 검사 실행
     finally:
-        explain = explain_info_var.get() if detail_log.enabled() else None
+        explain = explain_info_var.get()
 
         if explain is not None:
+            measure.calls = [{"task": call.task, "model": call.llm_model_name, "seconds": call.duration,
+                              "input_tokens": call.prompt_tokens, "output_tokens": call.completion_tokens}
+                             for call in explain.llm_calls]
+        if explain is not None and detail_log.enabled():
             # 실제 전달 프롬프트와 원본 응답
             measure.llm_detail = [{"task": call.task, "model": call.llm_model_name, "prompt": call.prompt,
                                    "completion": call.completion, "seconds": call.duration}
@@ -92,6 +97,23 @@ async def measure_rails(check: Coroutine[Any, Any, RailsResult], measure: GuardM
             if prompt_tokens or completion_tokens:              # 토큰이 없으면 0 으로 위장하지 않고 None 으로 둠
                 measure.input_tokens = int(prompt_tokens)
                 measure.output_tokens = int(completion_tokens)
+
+
+# ==============================================================
+# 검사 안의 모델 호출을 질문 이력용 목록에 한 건씩 넣음
+#   검사가 실패했는데 NeMo 가 호출을 남기지 않았으면 실패 1건으로 적는다
+# ==============================================================
+def add_guard_usage(check: str, measure: GuardMeasure, status: str, seconds: float) -> None:
+    local: bool = is_local_guard()
+    provider: str = call_usage.LOCAL if local else call_usage.OPENAI
+    model: str | None = os.getenv("HYEMI_MODEL") if local else ANSWER_MODEL
+    for call in measure.calls or []:
+        task: str = (call["task"] or "unknown").split(" ")[0]  # "이름 $model=..." 에서 이름만
+        named: str | None = call["model"] if call["model"] not in (None, "unknown") else model
+        call_usage.add(provider, named, f"guard_{check}.{task}", call["input_tokens"], call["output_tokens"],
+                       call["seconds"] or 0.0)
+    if status == "ERROR" and not measure.calls:
+        call_usage.add(provider, model, f"guard_{check}", None, None, seconds, "GUARD_ERROR")
 
 
 # ==============================================================
@@ -197,6 +219,7 @@ class TradeGuardService:
             # 예외가 나도 검사 시간과 ERROR 상태를 기록
             add_guard(check, perf_counter() - started, status, measure.llm_calls, measure.llm_seconds,
                       measure.input_tokens, measure.output_tokens)
+            add_guard_usage(check, measure, status, perf_counter() - started)
             if not is_local_guard() and (measure.llm_calls or status == "ERROR"):                 # OpenAI 로 검사한 경우 토큰 기록
                 openai_usage.record("chat", f"guard:{check}", None, measure.input_tokens, measure.output_tokens,
                                     calls=measure.llm_calls or 0)

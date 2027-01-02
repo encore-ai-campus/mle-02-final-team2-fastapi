@@ -4,6 +4,8 @@ import importlib        # 엔진 모듈 동적 import
 import inspect          # 함수가 받는 인자 확인
 import os               # 환경 변수
 import re               # 남은 근거 표시 지우기
+from contextlib import contextmanager  # with 문
+from contextvars import ContextVar     # 작업별 엔진
 from typing import Any  # 자유 형식 타입
 
 from pydantic.alias_generators import to_camel  # snake_case -> camelCase 변환
@@ -15,11 +17,26 @@ from final_team2_fastapi.service import tariff_view                             
 ENGINES = ("simple_project", "simple_project_graph")  # 선택할 수 있는 엔진
 
 
+chosen: ContextVar[str | None] = ContextVar("trade_chosen_engine", default=None)  # 이번 작업이 고른 엔진
+
+
 # ==============================================================
-# 설정한 엔진 이름 반환
+# 블록 안에서 고른 엔진을 사용
+# ==============================================================
+@contextmanager
+def using(name: str):
+    token = chosen.set(name)
+    try:
+        yield
+    finally:
+        chosen.reset(token)
+
+
+# ==============================================================
+# 이번에 쓸 엔진 이름 반환. 고른 것이 없으면 설정값
 # ==============================================================
 def engine_name() -> str:
-    name = (os.getenv("TRADE_ENGINE") or "simple_project_graph").strip()    # 기본은 검사·검증이 있는 graph 엔진
+    name = chosen.get() or (os.getenv("TRADE_ENGINE") or "simple_project_graph").strip()  # 설정 기본은 graph 엔진
     if name not in ENGINES:                                                 # 알 수 없는 이름이면
         raise ValueError(f"TRADE_ENGINE 은 {', '.join(ENGINES)} 중 하나여야 해요")  # 설정 오류
     return name
@@ -46,10 +63,12 @@ def _controller():
 # 엔진의 색인을 미리 올림
 # ==============================================================
 def warm_up() -> None:
-    controller, _ = _controller()       # 사용할 controller
-    if hasattr(controller, "warm_up"):  # 준비 함수가 있는 엔진만
-        with _engine().use():
-            controller.warm_up()
+    for name in ENGINES:                    # 화면에서 두 엔진을 모두 고를 수 있음
+        with using(name):
+            controller, _ = _controller()       # 사용할 controller
+            if hasattr(controller, "warm_up"):  # 준비 함수가 있는 엔진만
+                with _engine().use():
+                    controller.warm_up()
 
 
 # ==============================================================

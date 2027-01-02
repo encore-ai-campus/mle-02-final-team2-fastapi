@@ -670,6 +670,76 @@
         ],
         "title": "PhotoField"
       },
+      "TradeCallUsage": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "LOCAL",
+              "OPENAI"
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "inputTokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputtokens"
+          },
+          "outputTokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputtokens"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorcode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "purpose",
+          "seconds",
+          "success"
+        ],
+        "title": "TradeCallUsage"
+      },
       "TradeCodeOption": {
         "properties": {
           "code": {
@@ -751,12 +821,17 @@
               "FAILED"
             ],
             "title": "Jobstatus"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
           }
         },
         "type": "object",
         "required": [
           "jobId",
-          "jobStatus"
+          "jobStatus",
+          "engine"
         ],
         "title": "TradeJobAccepted"
       },
@@ -795,6 +870,21 @@
             "type": "object",
             "maxProperties": 10,
             "title": "물품 ID 별로 고른 번호 (previousJobId 필요)"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "simple_project_graph",
+                  "simple_project"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "답할 엔진. 없으면 서버 설정. 이어 묻기는 앞 작업의 엔진"
           }
         },
         "type": "object",
@@ -815,6 +905,10 @@
               "FAILED"
             ],
             "title": "Jobstatus"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
           },
           "progress": {
             "items": {
@@ -858,12 +952,31 @@
                 "type": "null"
               }
             ]
+          },
+          "elapsedSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "대기를 뺀 처리 시간(초). 끝난 작업만"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/TradeCallUsage"
+            },
+            "type": "array",
+            "title": "LLM·임베딩 호출 목록. 끝난 작업만"
           }
         },
         "type": "object",
         "required": [
           "jobId",
-          "jobStatus"
+          "jobStatus",
+          "engine"
         ],
         "title": "TradeJobView"
       },

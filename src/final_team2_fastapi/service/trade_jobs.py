@@ -1,20 +1,23 @@
-"""작업을 메모리에 두고 한 번에 하나씩 처리한다. 재시작하면 작업은 사라진다.
+"""작업을 메모리에 두고 TRADE_WORKERS 개(기본 1)씩 처리한다. 재시작하면 작업은 사라진다.
 
-동시에 하나만 처리하는 이유: 작은 서버의 메모리와 GPU 서버의 동시 요청 제한.
+기본이 1인 이유: 작은 서버의 메모리와 GPU 서버의 동시 요청 제한.
 """
 
 import logging                                     # 서버 로그
+import os                                          # 작업 스레드 수 설정
 import threading                                   # 작업 목록 잠금
 import time                                        # 작업 완료 시각
 import uuid                                        # 작업 ID 생성
 from concurrent.futures import ThreadPoolExecutor  # 단일 작업 스레드
 from contextvars import copy_context               # 요청 문맥을 작업 스레드에 전달
+from functools import lru_cache                    # 작업 스레드를 한 번만 만들기
 from dataclasses import dataclass, field           # 작업 상태 객체
 
 from final_team2_fastapi.schemas.envelope import ErrorDetail                 # 오류 상세
 from final_team2_fastapi.schemas.trade import TradeJobRequest, TradeJobView  # 요청·응답 모델
 from final_team2_fastapi.service import llm_select, trade_engine             # LLM 선택과 엔진
 from final_team2_fastapi.service.api_error import ApiError                   # 코드가 있는 오류
+from final_team2_fastapi.trade.common import call_usage                      # 모델 호출 목록
 from final_team2_fastapi.trade.common import embedding                       # 임베딩 실패 표시
 from final_team2_fastapi.trade.common import openai_usage                    # 사용량 집계
 
@@ -36,12 +39,32 @@ class Job:
     fallback: bool = False                             # OpenAI 로 대체했는지
     result: dict | None = None                         # 엔진 결과
     failure: ErrorDetail | None = None                 # 실패 정보
+    engine: str = ""                                   # 답하는 엔진
+    elapsed: float | None = None                       # 대기를 뺀 처리 시간(초)
+    usage: list[dict] = field(default_factory=list)    # LLM·임베딩 호출 목록
     finished: float | None = None                      # 끝난 시각 (끝나기 전에는 None)
 
 
-_jobs: dict[str, Job] = {}                                                 # 작업 ID -> 작업
-_lock = threading.Lock()                                                   # 작업 목록 보호
-_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="trade-job")  # 작업을 하나씩 처리
+_jobs: dict[str, Job] = {}  # 작업 ID -> 작업
+_lock = threading.Lock()    # 작업 목록 보호
+
+
+# ==============================================================
+# 동시에 처리할 작업 수. 잘못되면 ValueError
+# ==============================================================
+def workers() -> int:
+    value = (os.getenv("TRADE_WORKERS") or "1").strip()
+    if not value.isdigit() or not 1 <= int(value) <= MAX_WAITING:
+        raise ValueError(f"TRADE_WORKERS 는 1 이상 {MAX_WAITING} 이하의 정수여야 해요")
+    return int(value)
+
+
+# ==============================================================
+# 작업 스레드 (처음 접수할 때 만듦)
+# ==============================================================
+@lru_cache(maxsize=1)
+def _pool() -> ThreadPoolExecutor:
+    return ThreadPoolExecutor(max_workers=workers(), thread_name_prefix="trade-job")
 
 
 # ==============================================================
@@ -54,19 +77,21 @@ def submit(request: TradeJobRequest, request_id: str, member_id: str = "") -> Jo
         for key in [k for k, j in _jobs.items() if j.finished and now - j.finished > KEEP_SECONDS]:
             del _jobs[key]                                                                 # 삭제
         previous = None                                                                    # 이어 갈 앞 결과
+        engine = request.engine or trade_engine.engine_name()                              # 고른 엔진
         if request.previous_job_id:                                                        # 이어서 답하는 요청
             before = _jobs.get(request.previous_job_id)                                    # 앞 작업
             if before is None or before.result is None:                                    # 없거나 결과가 없으면
                 # 404 안내
                 raise ApiError(404, "PREVIOUS_JOB_NOT_FOUND", "이어서 답할 앞 작업이 없습니다. 처음부터 다시 질문해 주세요.")
             previous = before.result                                                       # 앞 결과 사용
+            engine = before.engine                                                         # 이어 묻기는 앞 작업의 엔진
             if request.selected_codes:                                                     # 번호를 고른 경우
                 trade_engine.check_selection(previous, request.selected_codes)             # 선택지 확인
         if sum(j.finished is None for j in _jobs.values()) >= MAX_WAITING:                 # 끝나지 않은 작업 수 확인
             raise ApiError(429, "BUSY", "처리 중인 질문이 많습니다. 잠시 뒤 다시 시도해 주세요.")                # 429 안내
-        job = Job(job_id=uuid.uuid4().hex)                                                 # 새 작업
+        job = Job(job_id=uuid.uuid4().hex, engine=engine)                                  # 새 작업
         _jobs[job.job_id] = job                                                            # 목록에 등록
-    _pool.submit(copy_context().run, _run, job, request, previous, request_id, member_id)  # 작업 스레드에서 실행
+    _pool().submit(copy_context().run, _run, job, request, previous, request_id, member_id)  # 작업 스레드에서 실행
     return job                                                                             # 접수 결과
 
 
@@ -78,28 +103,41 @@ def _run(job: Job, request: TradeJobRequest, previous: dict | None, request_id: 
     openai_usage.member_id.set(member_id)                                                          # 사용량 집계에 쓸 회원
     notes: set[str] = set()                                                                        # 작업 중 남기는 표시
     openai_usage.notes.set(notes)                                                                  # 이번 작업의 표시 저장소 지정
+    calls = call_usage.start()                                                                     # 이번 작업의 모델 호출 목록
+    started = time.monotonic()                                                                     # 처리 시간 측정 시작
     try:
         job.llm, job.fallback = llm_select.choose(member_id)                                       # 답변 LLM 결정
-        # 엔진 실행
-        job.result = trade_engine.ask(request.question, job.llm, previous, request.facts, job.progress.append,
-                                      request.selected_codes)
+        with trade_engine.using(job.engine):                                                       # 고른 엔진 실행
+            job.result = trade_engine.ask(request.question, job.llm, previous, request.facts, job.progress.append,
+                                          request.selected_codes)
         if "embed_skipped" in notes:                                                               # 임베딩 상한으로 건너뛴 경우
             # 안내 추가
             job.result["notices"] = [openai_usage.EMBED_SKIPPED_NOTICE, *(job.result.get("notices") or [])]
         if embedding.FAILED_NOTE in notes:                                                         # 임베딩 호출이 실패한 경우
             job.result["notices"] = [embedding.FAILED_NOTICE, *(job.result.get("notices") or [])]  # 안내 추가
+        _finish(job, calls, started)
         job.status = "DONE"                                                                        # 완료
     except ApiError as error:                                                                      # 안내할 수 있는 오류
         job.failure = ErrorDetail(code=error.code, message=error.message)                          # 그대로 전달
+        _finish(job, calls, started)
         job.status = "FAILED"                                                                      # 실패
     except Exception as error:                                                                     # 예상 밖 오류
         code, message = _failure(error)                                                            # 화면용 코드와 문구로 변환
         # 예외 문구에는 질문이나 내부 주소가 섞일 수 있어 종류만 남긴다.
         logger.error("작업 실패: requestId=%s type=%s code=%s", request_id, type(error).__name__, code)
         job.failure = ErrorDetail(code=code, message=message)                                      # 실패 정보 기록
+        _finish(job, calls, started)
         job.status = "FAILED"                                                                      # 실패
     finally:                                                                                       # 성공·실패 공통
         job.finished = time.time()                                                                 # 보관 시간 계산 기준
+
+
+# ==============================================================
+# 처리 시간과 호출 목록을 작업에 적음. 상태를 DONE·FAILED 로 바꾸기 전에 적어야 조회가 빈 값을 보지 않음
+# ==============================================================
+def _finish(job: Job, calls: list[dict], started: float) -> None:
+    job.elapsed = round(time.monotonic() - started, 1)
+    job.usage = list(calls)
 
 
 # ==============================================================
@@ -135,7 +173,8 @@ def get(job_id: str) -> Job:
 # 작업을 응답 모델로 변환
 # ==============================================================
 def view(job: Job) -> TradeJobView:
-    # 결과는 있을 때만 변환
-    return TradeJobView(job_id=job.job_id, job_status=job.status, progress=list(job.progress), llm=job.llm,
-                        fallback=job.fallback, failure=job.failure,
-                        result=trade_engine.to_view(job.result) if job.result else None)
+    with trade_engine.using(job.engine):                                   # 그 작업의 엔진으로 변환
+        result = trade_engine.to_view(job.result) if job.result else None  # 결과는 있을 때만
+    return TradeJobView(job_id=job.job_id, job_status=job.status, engine=job.engine, progress=list(job.progress),
+                        llm=job.llm, fallback=job.fallback, failure=job.failure, result=result,
+                        elapsed_seconds=job.elapsed, usage=job.usage)

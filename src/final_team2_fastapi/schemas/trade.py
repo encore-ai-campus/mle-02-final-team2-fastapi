@@ -14,6 +14,8 @@ class TradeJobRequest(CamelModel):
     facts: list[str] = Field(default_factory=list, max_length=20, title="고른 물품 사실 문장")
     selected_codes: dict[str, str] = Field(default_factory=dict, max_length=10,
                                            title="물품 ID 별로 고른 번호 (previousJobId 필요)")
+    engine: Literal["simple_project_graph", "simple_project"] | None = Field(
+        default=None, title="답할 엔진. 없으면 서버 설정. 이어 묻기는 앞 작업의 엔진")
 
     # ==============================================================
     # 필드 사이의 조건 검사
@@ -44,6 +46,7 @@ class TradeSourceView(CamelModel):
 class TradeJobAccepted(CamelModel):
     job_id: str                                                 # 작업 ID
     job_status: Literal["QUEUED", "RUNNING", "DONE", "FAILED"]  # 작업 상태
+    engine: str                                                 # 답하는 엔진
 
 
 # ==============================================================
@@ -90,6 +93,20 @@ class TradeResultView(CamelModel):
 
 
 # ==============================================================
+# LLM·임베딩 호출 한 건 (백엔드가 이력에 저장)
+# ==============================================================
+class TradeCallUsage(CamelModel):
+    provider: Literal["LOCAL", "OPENAI"]
+    model: str
+    purpose: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    seconds: float
+    success: bool
+    error_code: str | None = None
+
+
+# ==============================================================
 # 작업 상태와 결과
 # ==============================================================
 class TradeJobView(TradeJobAccepted):
@@ -98,3 +115,5 @@ class TradeJobView(TradeJobAccepted):
     fallback: bool = Field(default=False, title="GPU 서버 대신 OpenAI 로 넘겼는지")
     result: TradeResultView | None = None                                                 # 완료 시 결과
     failure: ErrorDetail | None = None                                                    # 실패 시 오류
+    elapsed_seconds: float | None = Field(default=None, title="대기를 뺀 처리 시간(초). 끝난 작업만")
+    usage: list[TradeCallUsage] = Field(default_factory=list, title="LLM·임베딩 호출 목록. 끝난 작업만")
