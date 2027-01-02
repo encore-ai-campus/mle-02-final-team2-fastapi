@@ -23,15 +23,15 @@ from langchain_core.messages import BaseMessage
 from langchain_core.outputs import LLMResult
 
 from final_team2_fastapi.trade.common.query_log_config import (RequestLog, SQL_LOGGER_NAME, attach_query_log_handlers,
-                                                        detach_query_log_handlers, format_request_start,
-                                                        format_request_summary)
+                                                               detach_query_log_handlers, format_request_start,
+                                                               format_request_summary)
 
-from . import mlflow_trace                                              # 잰 시간을 MLflow 에도 기록 (켰을 때만)
+from . import mlflow_trace                                                                       # 잰 시간을 MLflow 에도 기록 (켰을 때만)
 from .config import LOG_MODULE, error_log_path, log_day_dir, performance_log_path, sql_log_path
 
 logger = logging.getLogger(__name__)
 
-WRITE_LOCK = threading.Lock()                                                                                           # 여러 요청이 같은 파일에 줄을 섞어 쓰지 않도록 직렬화
+WRITE_LOCK = threading.Lock()  # 여러 요청이 같은 파일에 줄을 섞어 쓰지 않도록 직렬화
 
 
 # ==============================================================
@@ -39,35 +39,36 @@ WRITE_LOCK = threading.Lock()                                                   
 # ==============================================================
 @dataclass
 class PerformanceRecord:
-    kind: str                                                                                                           # request(사용자 질문), warm_up(앱 시작 준비), test(pytest 실행)
-    request_id: str                                                                                                     # SQL·Cypher 로그의 REQUEST_ID 와 같은 값
-    started_at: datetime = field(default_factory=datetime.now)                                                          # 사람이 읽는 시작 시각
-    started: float = field(default_factory=perf_counter)                                                                # 전체 시간 계산용 단조 증가 타이머 시작점
-    lock: threading.Lock = field(default_factory=threading.Lock)                                                        # 병렬 검색 스레드가 같은 기록을 갱신할 때 보호
-    stages: dict[str, float] = field(default_factory=dict)                                                              # Controller 단계별 경과 시간(초)
-    agents: list[dict] = field(default_factory=list)                                                                    # Agent 노드별 실행 시간(초)
-    verification: list[dict] = field(default_factory=list)                                                              # Verification 판정 이력(터미널 요약용, 파일에는 trace.jsonl 이 기록)
-    recovery: str | None = None                                                                                         # 복구 방식(없으면 None, 터미널 요약용)
-    trace_id: str | None = None                                       # Langfuse Trace ID (추적을 쓰지 않으면 None)
-    sql_calls: int = 0                                                                                                  # Oracle Mapper 실행 횟수
-    sql_seconds: float = 0.0                                                                                            # Oracle 호출 누적 시간(초)
-    cypher_calls: int = 0                                                                                               # Neo4j Cypher 실행 횟수
-    cypher_seconds: float = 0.0                                                                                         # Neo4j 호출 누적 시간(초)
-    llm_calls: int = 0                                                                                                  # 채팅 모델 호출 횟수(성공·실패 포함)
-    llm_seconds: float = 0.0                                                                                            # 채팅 모델 호출 누적 시간(초)
-    llm_failed: int = 0                                                                                                 # 오류로 끝난 채팅 모델 호출 수
-    llm_input_tokens: int | None = None                                                                                 # API 가 알려 준 입력 토큰 합계(없으면 None)
-    llm_output_tokens: int | None = None                                                                                # API 가 알려 준 출력 토큰 합계(없으면 None)
-    llm_models: set[str] = field(default_factory=set)                                                                   # 응답에 적힌 모델 이름
-    llm_detail: list[dict] = field(default_factory=list)                                                                # 업무용 LLM 호출 한 건마다 목적·모델·시간·토큰·상태(Guardrails 내부 호출은 guard_checks)
-    embedding_calls: int = 0                                                                                            # 임베딩 호출 횟수
-    embedding_seconds: float = 0.0                                                                                      # 임베딩 호출 누적 시간(초)
-    embedding_tokens: int | None = None                                                                                 # API 가 알려 준 임베딩 입력 토큰 합계
+    kind: str                                                     # request(사용자 질문), warm_up(앱 시작 준비), test(pytest 실행)
+    request_id: str                                               # SQL·Cypher 로그의 REQUEST_ID 와 같은 값
+    started_at: datetime = field(default_factory=datetime.now)    # 사람이 읽는 시작 시각
+    started: float = field(default_factory=perf_counter)          # 전체 시간 계산용 단조 증가 타이머 시작점
+    lock: threading.Lock = field(default_factory=threading.Lock)  # 병렬 검색 스레드가 같은 기록을 갱신할 때 보호
+    stages: dict[str, float] = field(default_factory=dict)        # Controller 단계별 경과 시간(초)
+    agents: list[dict] = field(default_factory=list)              # Agent 노드별 실행 시간(초)
+    verification: list[dict] = field(default_factory=list)        # Verification 판정 이력(터미널 요약용, 파일에는 trace.jsonl 이 기록)
+    recovery: str | None = None                                   # 복구 방식(없으면 None, 터미널 요약용)
+    trace_id: str | None = None                                   # Langfuse Trace ID (추적을 쓰지 않으면 None)
+    sql_calls: int = 0                                            # Oracle Mapper 실행 횟수
+    sql_seconds: float = 0.0                                      # Oracle 호출 누적 시간(초)
+    cypher_calls: int = 0                                         # Neo4j Cypher 실행 횟수
+    cypher_seconds: float = 0.0                                   # Neo4j 호출 누적 시간(초)
+    llm_calls: int = 0                                            # 채팅 모델 호출 횟수(성공·실패 포함)
+    llm_seconds: float = 0.0                                      # 채팅 모델 호출 누적 시간(초)
+    llm_failed: int = 0                                           # 오류로 끝난 채팅 모델 호출 수
+    llm_input_tokens: int | None = None                           # API 가 알려 준 입력 토큰 합계(없으면 None)
+    llm_output_tokens: int | None = None                          # API 가 알려 준 출력 토큰 합계(없으면 None)
+    llm_models: set[str] = field(default_factory=set)             # 응답에 적힌 모델 이름
+    llm_detail: list[dict] = field(default_factory=list)          # 업무용 LLM 호출 한 건마다 목적·모델·시간·토큰·상태(Guardrails 내부 호출은 guard_checks)
+    embedding_calls: int = 0                                      # 임베딩 호출 횟수
+    embedding_seconds: float = 0.0                                # 임베딩 호출 누적 시간(초)
+    embedding_tokens: int | None = None                           # API 가 알려 준 임베딩 입력 토큰 합계
 
 
-current_record: contextvars.ContextVar[PerformanceRecord | None] = contextvars.ContextVar("trade_performance", default=None)
+current_record: contextvars.ContextVar[PerformanceRecord | None] = contextvars.ContextVar("trade_performance",
+                                                                                          default=None)
 
-last_request_id: str | None = None                                                                                      # 가장 최근에 시작한 요청 ID. 실패한 요청의 ID를 평가 도구가 읽는 용도(요청 안의 값은 current_record 가 담당)
+last_request_id: str | None = None  # 가장 최근에 시작한 요청 ID. 실패한 요청의 ID를 평가 도구가 읽는 용도(요청 안의 값은 current_record 가 담당)
 
 
 # ==============================================================
@@ -76,25 +77,26 @@ last_request_id: str | None = None                                              
 #   Common 의 공개 함수만 쓰며 같은 날에는 아무것도 바꾸지 않는다.
 # ==============================================================
 def prepare_log_files(request: RequestLog, *, today: date | None = None) -> None:
-    sql_path: Path = sql_log_path(today).resolve()                                                                      # 오늘 날짜 폴더의 SQL 로그
+    sql_path: Path = sql_log_path(today).resolve()                                 # 오늘 날짜 폴더의 SQL 로그
     attached = [Path(handler.baseFilename) for handler in logging.getLogger(SQL_LOGGER_NAME).handlers
-                if isinstance(handler, RotatingFileHandler)]                                                            # 이미 붙어 있는 SQL 파일 처리기 경로
+                if isinstance(handler, RotatingFileHandler)]                       # 이미 붙어 있는 SQL 파일 처리기 경로
 
-    if attached != [sql_path]:                                                                                          # 처음이거나 날짜가 바뀐 경우
+    if attached != [sql_path]:                                         # 처음이거나 날짜가 바뀐 경우
         if attached:
-            detach_query_log_handlers()                                                                                 # 전날 파일 처리기를 닫는다
-        request.started_kinds.discard("sql")                                                                            # 새 파일에도 이 요청의 START 블록이 남게 한다
-        attach_query_log_handlers(terminal=False, file_path=sql_path)                                                   # 오늘 폴더에 파일 처리기를 붙인다
+            detach_query_log_handlers()                                # 전날 파일 처리기를 닫는다
+        request.started_kinds.discard("sql")                           # 새 파일에도 이 요청의 START 블록이 남게 한다
+        attach_query_log_handlers(terminal=False, file_path=sql_path)  # 오늘 폴더에 파일 처리기를 붙인다
 
 
 # ==============================================================
 # 요청 측정을 시작하고 현재 실행 흐름(스레드·컨텍스트)에 연결
 # ==============================================================
 def start_performance(request_id: str, kind: str = "request") -> PerformanceRecord:
-    record = PerformanceRecord("test" if "PYTEST_CURRENT_TEST" in os.environ and kind == "request" else kind, request_id)
-    global last_request_id                                                                                              # 요청 시작 때 최근 요청 ID를 갱신
-    current_record.set(record)                                                                                          # 이후 SQL·LLM 호출이 이 기록에 쌓인다
-    last_request_id = request_id                                                                                        # 실패한 요청도 이 ID로 error.log·performance.log 와 이어 볼 수 있다
+    record = PerformanceRecord("test" if "PYTEST_CURRENT_TEST" in os.environ and kind == "request" else kind,
+                               request_id)
+    global last_request_id                                                           # 요청 시작 때 최근 요청 ID를 갱신
+    current_record.set(record)                                                       # 이후 SQL·LLM 호출이 이 기록에 쌓인다
+    last_request_id = request_id                                                     # 실패한 요청도 이 ID로 error.log·performance.log 와 이어 볼 수 있다
     return record
 
 
@@ -102,7 +104,7 @@ def start_performance(request_id: str, kind: str = "request") -> PerformanceReco
 # 앱 시작 준비처럼 요청 ID 가 없는 작업에 쓸 식별자 생성
 # ==============================================================
 def new_work_id(prefix: str) -> str:
-    return f"{prefix}-{uuid.uuid4().hex[:8]}"                                                                           # 요청 ID(12자리)와 겹치지 않는 접두사 형식
+    return f"{prefix}-{uuid.uuid4().hex[:8]}"  # 요청 ID(12자리)와 겹치지 않는 접두사 형식
 
 
 # ==============================================================
@@ -110,16 +112,17 @@ def new_work_id(prefix: str) -> str:
 #   기록 쓰기가 실패해도 요청 결과에는 영향을 주지 않는다.
 # ==============================================================
 def finish_performance(record: PerformanceRecord, result_status: str | None, error: BaseException | None) -> None:
-    current_record.set(None)                                                                                            # 다음 작업에 이 기록이 섞이지 않게 분리
+    current_record.set(None)  # 다음 작업에 이 기록이 섞이지 않게 분리
 
-    if record.kind == "test":                                                                                           # pytest 실행은 실제 사용 기록과 섞이지 않게 파일에 쓰지 않는다
+    if record.kind == "test":  # pytest 실행은 실제 사용 기록과 섞이지 않게 파일에 쓰지 않는다
         return
 
     try:
         with record.lock:
             line: dict = {
                 "kind": record.kind, "request_id": record.request_id, "project": LOG_MODULE,
-                "started_at": f"{record.started_at:%Y-%m-%d %H:%M:%S}", "ended_at": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
+                "started_at": f"{record.started_at:%Y-%m-%d %H:%M:%S}",
+                "ended_at": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
                 "total_seconds": round(perf_counter() - record.started, 3),
                 "status": "ERROR" if error else "SUCCESS", "error_type": type(error).__name__ if error else None,
                 "result_status": result_status,
@@ -133,17 +136,17 @@ def finish_performance(record: PerformanceRecord, result_status: str | None, err
                 "llm_detail": record.llm_detail,
                 "embedding": {"calls": record.embedding_calls, "seconds": round(record.embedding_seconds, 3),
                               "input_tokens": record.embedding_tokens}}
-        append_line(performance_log_path(), line)                                                                       # 요청 성능 한 줄
+        append_line(performance_log_path(), line)                                             # 요청 성능 한 줄
 
         if error:
             append_line(error_log_path(), {"time": f"{datetime.now():%Y-%m-%d %H:%M:%S}", "kind": record.kind,
                                            "request_id": record.request_id, "project": LOG_MODULE,
-                                           "error_type": type(error).__name__})                                         # 오류 문구는 비밀값이 섞일 수 있어 종류만 남긴다
+                                           "error_type": type(error).__name__})  # 오류 문구는 비밀값이 섞일 수 있어 종류만 남긴다
 
-        if record.kind == "request":                                                                                    # 앱 시작 준비 같은 작업은 요약하지 않는다
+        if record.kind == "request":                                          # 앱 시작 준비 같은 작업은 요약하지 않는다
             logger.info("%s", request_summary(record, result_status, error))
     except Exception as write_error:
-        logger.warning("성능 기록 쓰기 실패: %s", type(write_error).__name__)                                                   # 기록 실패가 사용자 요청을 깨뜨리지 않게 한다
+        logger.warning("성능 기록 쓰기 실패: %s", type(write_error).__name__)         # 기록 실패가 사용자 요청을 깨뜨리지 않게 한다
 
 
 # ==============================================================
@@ -164,7 +167,8 @@ def request_summary(record: PerformanceRecord, result_status: str | None, error:
         verification=record.verification, recovery=record.recovery, query_kind="SQL",
         query_calls=record.sql_calls, query_seconds=record.sql_seconds, log_dir=log_day_dir(),
         log_files=("replay.sql", "performance.log", "trace.jsonl"),
-        trace_id=record.trace_id, trace_tool="MLflow" if (record.trace_id or "").startswith(mlflow_trace.TRACE_PREFIX) else "Langfuse")
+        trace_id=record.trace_id, trace_tool="MLflow" if (record.trace_id or "").startswith(mlflow_trace.TRACE_PREFIX)
+        else "Langfuse")
 
 
 # ==============================================================
@@ -184,7 +188,7 @@ def append_line(path: Path, content: dict) -> None:
 def add_stage(name: str, seconds: float) -> None:
     if (record := current_record.get()) is not None:
         with record.lock:
-            record.stages[name] = record.stages.get(name, 0.0) + seconds                                                # 같은 단계가 반복되면 합산
+            record.stages[name] = record.stages.get(name, 0.0) + seconds  # 같은 단계가 반복되면 합산
 
 
 # ==============================================================
@@ -217,7 +221,8 @@ def add_embedding(seconds: float, tokens: int | None) -> None:
 # ==============================================================
 # 호출 목적 이름: 구조화 출력 스키마 이름(도구 이름)을 업무 목적으로 바꾼다. 도구가 없으면 답변 생성이다.
 # ==============================================================
-PURPOSE_BY_SCHEMA = {"QuestionAnalysis": "question_analysis", "HsSelection": "hs_selection", "QueryRewrite": "query_rewrite",
+PURPOSE_BY_SCHEMA = {"QuestionAnalysis": "question_analysis", "HsSelection": "hs_selection",
+                     "QueryRewrite": "query_rewrite",
                      "Verdict": "verification", "ClaimVerdict": "claim_verification"}
 
 
@@ -225,23 +230,24 @@ PURPOSE_BY_SCHEMA = {"QuestionAnalysis": "question_analysis", "HsSelection": "hs
 # 호출 인자의 스키마 이름으로 LLM 호출 목적 판정
 # ==============================================================
 def call_purpose(invocation_params: dict) -> str:
-    tools: list = invocation_params.get("tools") or []                                                                  # 구조화 출력은 스키마를 도구 한 개로 전달한다
+    tools: list = invocation_params.get("tools") or []  # 구조화 출력은 스키마를 도구 한 개로 전달한다
 
-    if not tools:                                                                                                       # 도구가 없는 호출은 자유 문장 답변 생성이다
-        return "answer_generation"                                                                                      # 구조화 스키마가 없는 호출의 목적
-    name: str = (tools[0].get("function") or {}).get("name") or "unknown"                                               # 도구 정의의 함수 이름 = Pydantic 스키마 이름
-    return PURPOSE_BY_SCHEMA.get(name, name)                                                                            # 알려진 스키마는 업무 목적 이름으로, 그 밖은 스키마 이름 그대로
+    if not tools:                                                          # 도구가 없는 호출은 자유 문장 답변 생성이다
+        return "answer_generation"                                         # 구조화 스키마가 없는 호출의 목적
+    name: str = (tools[0].get("function") or {}).get("name") or "unknown"  # 도구 정의의 함수 이름 = Pydantic 스키마 이름
+    return PURPOSE_BY_SCHEMA.get(name, name)                               # 알려진 스키마는 업무 목적 이름으로, 그 밖은 스키마 이름 그대로
 
 
 # ==============================================================
 # 성공한 호출의 캐시된 입력 토큰 합계. 성공 호출이 없거나 하나라도 값을 알 수 없으면 None(추정하지 않는다)
 # ==============================================================
 def cached_total(details: list[dict]) -> int | None:
-    values: list = [item["cached_input_tokens"] for item in details if item["status"] == "SUCCESS"]                     # 성공한 호출만 대상(실패 호출은 응답이 없음)
+    # 성공한 호출만 대상(실패 호출은 응답이 없음)
+    values: list = [item["cached_input_tokens"] for item in details if item["status"] == "SUCCESS"]
 
-    if not values or any(value is None for value in values):                                                            # 값이 하나라도 없으면 합계를 만들지 않음
-        return None                                                                                                     # 확인할 수 없는 값은 None
-    return sum(values)                                                                                                  # 모든 성공 호출의 캐시 토큰 합
+    if not values or any(value is None for value in values):  # 값이 하나라도 없으면 합계를 만들지 않음
+        return None                                           # 확인할 수 없는 값은 None
+    return sum(values)                                        # 모든 성공 호출의 캐시 토큰 합
 
 
 # ==============================================================
@@ -254,16 +260,18 @@ class PerformanceCallback(BaseCallbackHandler):
     # 호출별 시작 시각과 대상 저장소 초기화
     # ==============================================================
     def __init__(self) -> None:
-        self.starts: dict[UUID, float] = {}                                                                             # 진행 중인 호출의 시작 시각(run_id 기준)
-        self.targets: dict[UUID, tuple[str, str | None]] = {}                                                           # 진행 중인 호출의 (목적, 요청 모델 이름)(run_id 기준)
+        self.starts: dict[UUID, float] = {}                    # 진행 중인 호출의 시작 시각(run_id 기준)
+        self.targets: dict[UUID, tuple[str, str | None]] = {}  # 진행 중인 호출의 (목적, 요청 모델 이름)(run_id 기준)
 
     # ==============================================================
     # LLM 호출 시작 시각·목적·모델 보관
     # ==============================================================
-    def on_chat_model_start(self, serialized: dict, messages: list[list[BaseMessage]], *, run_id: UUID, **kwargs: object) -> None:
-        invocation: dict = kwargs.get("invocation_params") or {}                                                        # LangChain 이 모델 호출 직전에 알려 주는 호출 설정
-        self.starts[run_id] = perf_counter()                                                                            # 호출 직전 시각
-        self.targets[run_id] = (call_purpose(invocation), invocation.get("model") or invocation.get("model_name"))      # 호출 목적과 요청한 모델 이름 보관
+    def on_chat_model_start(self, serialized: dict, messages: list[list[BaseMessage]], *, run_id: UUID,
+                            **kwargs: object) -> None:
+        invocation: dict = kwargs.get("invocation_params") or {}  # LangChain 이 모델 호출 직전에 알려 주는 호출 설정
+        self.starts[run_id] = perf_counter()                      # 호출 직전 시각
+        # 호출 목적과 요청한 모델 이름 보관
+        self.targets[run_id] = (call_purpose(invocation), invocation.get("model") or invocation.get("model_name"))
 
     # ==============================================================
     # LLM 응답의 시간·토큰을 성능 기록에 누적
@@ -272,18 +280,19 @@ class PerformanceCallback(BaseCallbackHandler):
         started = self.starts.pop(run_id, None)
         purpose, requested_model = self.targets.pop(run_id, ("unknown", None))
         generation = response.generations[0][0]
-        message: object | None = getattr(generation, "message", None)                                                   # 채팅 응답 메시지
-        usage: dict = getattr(message, "usage_metadata", None) or {}                                                    # API 가 알려 준 토큰 수
-        metadata: dict = getattr(message, "response_metadata", None) or {}                                              # 응답에 적힌 모델 이름 등
-        input_details: dict = usage.get("input_token_details") or {}                                                    # 입력 토큰 세부(캐시 사용량 등), 없으면 빈 dict
+        message: object | None = getattr(generation, "message", None)                      # 채팅 응답 메시지
+        usage: dict = getattr(message, "usage_metadata", None) or {}                       # API 가 알려 준 토큰 수
+        metadata: dict = getattr(message, "response_metadata", None) or {}                 # 응답에 적힌 모델 이름 등
+        input_details: dict = usage.get("input_token_details") or {}                       # 입력 토큰 세부(캐시 사용량 등), 없으면 빈 dict
 
         if started is not None:
-            mlflow_trace.done(purpose, "llm", perf_counter() - started, (usage.get("input_tokens"), usage.get("output_tokens")),
+            mlflow_trace.done(purpose, "llm", perf_counter() - started,
+                              (usage.get("input_tokens"), usage.get("output_tokens")),
                               model=metadata.get("model_name") or requested_model)
 
         if (record := current_record.get()) is not None and started is not None:
             with record.lock:
-                elapsed: float = perf_counter() - started                                                               # 이 호출의 소요 시간(초)
+                elapsed: float = perf_counter() - started                         # 이 호출의 소요 시간(초)
                 record.llm_calls += 1
                 record.llm_seconds += elapsed
 
@@ -295,11 +304,15 @@ class PerformanceCallback(BaseCallbackHandler):
 
                 if metadata.get("model_name"):
                     record.llm_models.add(metadata["model_name"])
+                # 호출 한 건의 값. API 가 주지 않은 값은 None
                 record.llm_detail.append({"seq": len(record.llm_detail) + 1, "source": "business", "purpose": purpose,
-                                          "model": metadata.get("model_name") or requested_model, "status": "SUCCESS", "error_type": None,
-                                          "started_offset_seconds": round(started - record.started, 3), "seconds": round(elapsed, 3),
-                                          "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
-                                          "cached_input_tokens": input_details.get("cache_read")})                      # 호출 한 건의 값. API 가 주지 않은 값은 None
+                                          "model": metadata.get("model_name") or requested_model, "status": "SUCCESS",
+                                          "error_type": None,
+                                          "started_offset_seconds": round(started - record.started, 3),
+                                          "seconds": round(elapsed, 3),
+                                          "input_tokens": usage.get("input_tokens"),
+                                          "output_tokens": usage.get("output_tokens"),
+                                          "cached_input_tokens": input_details.get("cache_read")})
 
     # ==============================================================
     # 실패한 LLM 호출의 시간 누적
@@ -309,15 +322,19 @@ class PerformanceCallback(BaseCallbackHandler):
         purpose, requested_model = self.targets.pop(run_id, ("unknown", None))
 
         if started is not None:
-            mlflow_trace.done(purpose, "llm", perf_counter() - started, error=type(error).__name__, model=requested_model)
+            mlflow_trace.done(purpose, "llm", perf_counter() - started, error=type(error).__name__,
+                              model=requested_model)
 
         if (record := current_record.get()) is not None and started is not None:
             with record.lock:
-                elapsed: float = perf_counter() - started                                                               # 실패한 호출이 끝날 때까지의 시간(초)
+                elapsed: float = perf_counter() - started                               # 실패한 호출이 끝날 때까지의 시간(초)
                 record.llm_calls += 1
                 record.llm_failed += 1
                 record.llm_seconds += elapsed
+                # 실패 호출은 토큰을 알 수 없어 None, 오류는 종류만 기록
                 record.llm_detail.append({"seq": len(record.llm_detail) + 1, "source": "business", "purpose": purpose,
-                                          "model": requested_model, "status": "ERROR", "error_type": type(error).__name__,
-                                          "started_offset_seconds": round(started - record.started, 3), "seconds": round(elapsed, 3),
-                                          "input_tokens": None, "output_tokens": None, "cached_input_tokens": None})    # 실패 호출은 토큰을 알 수 없어 None, 오류는 종류만 기록
+                                          "model": requested_model, "status": "ERROR",
+                                          "error_type": type(error).__name__,
+                                          "started_offset_seconds": round(started - record.started, 3),
+                                          "seconds": round(elapsed, 3),
+                                          "input_tokens": None, "output_tokens": None, "cached_input_tokens": None})
