@@ -9,26 +9,27 @@
 판정만 하며, 재생성·재검색·보류는 Supervisor 가 정합니다.
 """
 
-import logging                                                                                                          # 검증 결과 코드와 적용한 판정 방식을 기록
-import re                                                                                                               # 품목 번호·날짜·세율 표현을 찾거나 형식을 정규화
-from typing import Literal                                                                                              # LLM이 구조화 응답에 쓸 한정된 판정 값을 선언
+import logging              # 검증 결과 코드와 적용한 판정 방식을 기록
+import re                   # 품목 번호·날짜·세율 표현을 찾거나 형식을 정규화
+from typing import Literal  # LLM이 구조화 응답에 쓸 한정된 판정 값을 선언
 
-from openai import OpenAI                                                                                               # Controller가 공급하는 모델 Client 타입
-from pydantic import BaseModel, Field                                                                                   # 검증 응답의 JSON 필드 타입과 기본값 정의
+from openai import OpenAI              # Controller가 공급하는 모델 Client 타입
+from pydantic import BaseModel, Field  # 검증 응답의 JSON 필드 타입과 기본값 정의
 
-from .question_analysis_service import QuestionAnalysis, ask_structured                                                 # LangChain의 구조화 모델 호출을 공통 이용
-from .trade_classification_service import check_stance_wording, judge                                                   # 확정 상태와 맞지 않는 분류 확정 표현 검사
-from .trade_answer_service import CITATION, DATE, DIRECT_NOTICE, WITHHOLD_MARK, check_answer, long_codes                                         # 답변의 보류 표시와 인용·세율·번호 검사 재사용
-from ..model.agent_state_model import DataRestriction, TradeState, VerificationReport                                   # State·제한·검증 판정 자료형
-from .trade_classification_stage_service import current_code                      # 선정한 번호 자릿수
-from ..model.evidence_model import EvidenceDocument                                                                     # 근거 문서 자료형
-from ..model.search_model import HsCandidate                                                                            # 구성품별 HS 후보 자료형
-from .. import detail_log                                                                                              # 판정 결과 상세 로그(켠 경우에만)
+from .question_analysis_service import QuestionAnalysis, ask_structured                # LangChain의 구조화 모델 호출을 공통 이용
+from .trade_classification_service import check_stance_wording, judge                  # 확정 상태와 맞지 않는 분류 확정 표현 검사
+# 답변의 보류 표시와 인용·세율·번호 검사 재사용
+from .trade_answer_service import CITATION, DATE, DIRECT_NOTICE, WITHHOLD_MARK, check_answer, long_codes
+from ..model.agent_state_model import DataRestriction, TradeState, VerificationReport  # State·제한·검증 판정 자료형
+from .trade_classification_stage_service import current_code                           # 선정한 번호 자릿수
+from ..model.evidence_model import EvidenceDocument                                    # 근거 문서 자료형
+from ..model.search_model import HsCandidate                                           # 구성품별 HS 후보 자료형
+from .. import detail_log                                                              # 판정 결과 상세 로그(켠 경우에만)
 
-logger = logging.getLogger(__name__)                                                                                    # 검증 결과를 해당 Service의 로그 범주로 구분
+logger = logging.getLogger(__name__)  # 검증 결과를 해당 Service의 로그 범주로 구분
 
-RATE_STATEMENT = re.compile(r"(?:관세|세율)[^.\n]{0,40}?\d+(?:\.\d+)?\s*(?:%|％|퍼센트)|무관세|영세율")                               # 답변에 관세율 표현이 있는지 빠르게 탐지
-NEGATED_RATE = re.compile(r"무관세(?:라는 뜻|인지|가 아닙니다|를 뜻하지|라고 (?:말|판단|단정)할 수 없)")                                           # 부정 문맥의 무관세 언급을 오탐하지 않도록 구분
+RATE_STATEMENT = re.compile(r"(?:관세|세율)[^.\n]{0,40}?\d+(?:\.\d+)?\s*(?:%|％|퍼센트)|무관세|영세율")  # 답변에 관세율 표현이 있는지 빠르게 탐지
+NEGATED_RATE = re.compile(r"무관세(?:라는 뜻|인지|가 아닙니다|를 뜻하지|라고 (?:말|판단|단정)할 수 없)")              # 부정 문맥의 무관세 언급을 오탐하지 않도록 구분
 
 VERIFY_PROMPT = """당신은 품목분류·관세 답변을 근거 자료와 대조하는 Verification Agent 입니다.
 verdict 를 하나 고르세요.
@@ -80,8 +81,8 @@ problems 에는 문제가 된 문장을 짧게 적고, supported 면 비워 둡�
 # Literal로 의미 검증이 반환할 세 가지 판정을 제한한다.
 # ==============================================================
 class ClaimVerdict(BaseModel):
-    verdict: Literal["supported", "unsupported", "conflicting"] = Field(description="판정")                               # 관세율 설명 검증은 의미 판정 세 유형 중 하나
-    problems: list[str] = Field(default_factory=list, description="문제가 된 주장")                                           # 비어 있으면 지원 판정에 문제가 없다는 뜻
+    verdict: Literal["supported", "unsupported", "conflicting"] = Field(description="판정")  # 관세율 설명 검증은 의미 판정 세 유형 중 하나
+    problems: list[str] = Field(default_factory=list, description="문제가 된 주장")              # 비어 있으면 지원 판정에 문제가 없다는 뜻
 
 
 # ==============================================================
@@ -89,8 +90,9 @@ class ClaimVerdict(BaseModel):
 # 근거로 질문에 답하지 못한 경우를 표현하기 위해 insufficient를 포함한다.
 # ==============================================================
 class Verdict(BaseModel):
-    verdict: Literal["supported", "unsupported", "insufficient", "conflicting"] = Field(description="판정")               # 일반 답변은 질문에 답하지 못한 상태도 별도 표현
-    problems: list[str] = Field(default_factory=list, description="문제가 된 주장")                                           # 규칙 위반이나 근거 불일치의 짧은 설명 목록
+    # 일반 답변은 질문에 답하지 못한 상태도 별도 표현
+    verdict: Literal["supported", "unsupported", "insufficient", "conflicting"] = Field(description="판정")
+    problems: list[str] = Field(default_factory=list, description="문제가 된 주장")  # 규칙 위반이나 근거 불일치의 짧은 설명 목록
 
 
 # ==============================================================
@@ -98,50 +100,51 @@ class Verdict(BaseModel):
 # 정상 흐름에서는 조회 단계에서 빠지므로, 걸리면 답변을 차단한다
 # ==============================================================
 def policy_violations(answer: str, documents: list[EvidenceDocument], restrictions: list[DataRestriction]) -> list[str]:
-    blocked = {item["territory"] for item in restrictions if item.get("territory")}                                     # 제한 항목 중 실제 영역 코드만 중복 없는 집합으로 구성
+    blocked = {item["territory"] for item in restrictions if item.get("territory")}   # 제한 항목 중 실제 영역 코드만 중복 없는 집합으로 구성
     if not blocked:
-        return []                                                                                                       # 확인할 관세 영역이 없으면 정책 위반도 없음
+        return []                                                                     # 확인할 관세 영역이 없으면 정책 위반도 없음
     found = [f"사용 제한 국가의 관세율 근거가 있습니다: {doc['id']}" for doc in documents
-             if doc["kind"] == "tariff" and doc["id"].split(":")[1] in blocked]                                         # 제한 영역으로 분류된 관세 근거가 있는지 찾음
+             if doc["kind"] == "tariff" and doc["id"].split(":")[1] in blocked]       # 제한 영역으로 분류된 관세 근거가 있는지 찾음
     found += [f"답변이 사용 제한 관세율을 인용했습니다: {territory}" for territory in sorted(blocked)
-              if f"TARIFF:{territory}:" in answer]                                                                      # 문서뿐 아니라 답변의 제한 관세 근거 ID도 검사
+              if f"TARIFF:{territory}:" in answer]                                    # 문서뿐 아니라 답변의 제한 관세 근거 ID도 검사
     if not any(doc["kind"] == "tariff" for doc in documents) and RATE_STATEMENT.search(NEGATED_RATE.sub("", answer)):
-        found.append("조회하지 않은 관세율을 답변이 말했습니다.")                                                                         # 관세 표가 없는데 새 세율 주장을 만들었는지 추가 검사
-    return found                                                                                                        # 발견된 정책 위반 사유를 Supervisor 판정에 전달
+        found.append("조회하지 않은 관세율을 답변이 말했습니다.")                                       # 관세 표가 없는데 새 세율 주장을 만들었는지 추가 검사
+    return found                                                                      # 발견된 정책 위반 사유를 Supervisor 판정에 전달
 
 
 # ==============================================================
 # 관세율 조회 결과 검사: 화면 표에 나갈 값이 요청한 관세 영역·HS 코드·기준일의 것인지 확인
 # ==============================================================
-def check_tariff_documents(documents: list[EvidenceDocument], analysis: dict, candidates: list[HsCandidate], as_of: str) -> list[str]:
-    wanted = {code[:6] for code in analysis.get("hs_codes", []) if len(code) >= 6}                                      # 질문 분석의 코드에서 HS6 기대 집합을 추출
-    wanted = wanted or {item["hs6"] for item in candidates}                                                             # 질문에 사용 가능한 HS6가 없으면 Data Agent 후보로 기대값을 구성
-    problems: list[str] = []                                                                                            # 관세 문서에서 발견한 불일치 사유를 모음
+def check_tariff_documents(documents: list[EvidenceDocument], analysis: dict, candidates: list[HsCandidate],
+                           as_of: str) -> list[str]:
+    wanted = {code[:6] for code in analysis.get("hs_codes", []) if len(code) >= 6}  # 질문 분석의 코드에서 HS6 기대 집합을 추출
+    wanted = wanted or {item["hs6"] for item in candidates}                         # 질문에 사용 가능한 HS6가 없으면 Data Agent 후보로 기대값을 구성
+    problems: list[str] = []                                                        # 관세 문서에서 발견한 불일치 사유를 모음
 
-    for doc in documents:                                                                                               # 검색 순위가 가장 앞선 해당 결정 하나만 본다
+    for doc in documents:                                                                        # 검색 순위가 가장 앞선 해당 결정 하나만 본다
         if doc["kind"] != "tariff":
-            continue                                                                                                    # 사례·규정 문서는 정형 관세 조회값 검증 대상이 아님
-        _, territory, hs6 = doc["id"].split(":")                                                                        # 복합 근거 ID를 펼쳐 접두사는 관례상 _로 버림
+            continue                                                                             # 사례·규정 문서는 정형 관세 조회값 검증 대상이 아님
+        _, territory, hs6 = doc["id"].split(":")                                                 # 복합 근거 ID를 펼쳐 접두사는 관례상 _로 버림
         if territory not in analysis.get("importers", []) or hs6 not in wanted:
-            problems.append(f"요청하지 않은 관세율 조회 결과입니다: {doc['id']}")                                                       # 질문의 수입 영역 또는 기대 HS6과 맞지 않는 결과 기록
-        for rate in doc["rates"]:                                                                                       # 문서에 묶인 개별 국가 세번·세율 기간을 각각 검사
+            problems.append(f"요청하지 않은 관세율 조회 결과입니다: {doc['id']}")                                # 질문의 수입 영역 또는 기대 HS6과 맞지 않는 결과 기록
+        for rate in doc["rates"]:                                                                # 문서에 묶인 개별 국가 세번·세율 기간을 각각 검사
             if not rate["national_code"].startswith(hs6) or not rate["rate_kind"]:
-                problems.append(f"세번 또는 세율 구분이 조회 조건과 다릅니다: {doc['id']}")                                               # 선택한 HS6와 국가 세번 접두부 또는 세율 분류 확인
-            start = rate["valid_start"]                                                                                 # 세율 유효 시작일(YYYYMMDD). 문자열 순서로 기준일과 비교
-            end = rate["valid_end"]                                                                                     # 세율 유효 종료일(YYYYMMDD). 없으면 끝나지 않은 세율
+                problems.append(f"세번 또는 세율 구분이 조회 조건과 다릅니다: {doc['id']}")                        # 선택한 HS6와 국가 세번 접두부 또는 세율 분류 확인
+            start = rate["valid_start"]                                                          # 세율 유효 시작일(YYYYMMDD). 문자열 순서로 기준일과 비교
+            end = rate["valid_end"]                                                              # 세율 유효 종료일(YYYYMMDD). 없으면 끝나지 않은 세율
             checked: str = f"{doc['fallback_year']}1231" if doc.get("fallback_year") else as_of
             if (start and start > checked) or (end and end < checked):
-                problems.append(f"기준일에 유효하지 않은 세율이 있습니다: {doc['id']}")                                                  # 요청 기준일이 세율의 유효기간 밖인지 기록
-    return list(dict.fromkeys(problems))                                                                                # 같은 문서의 중복 사유를 순서를 유지해 제거
+                problems.append(f"기준일에 유효하지 않은 세율이 있습니다: {doc['id']}")                           # 요청 기준일이 세율의 유효기간 밖인지 기록
+    return list(dict.fromkeys(problems))                                                         # 같은 문서의 중복 사유를 순서를 유지해 제거
 
 
 # ==============================================================
 # 답에 적은 6자리 초과 품목번호는 근거에 있는 번호여야 한다 (만들어 낸 번호 차단)
 # ==============================================================
 def check_written_codes(answer: str, grounds: str) -> list[str]:
-    known = re.sub(r"[.\-\s]", "", grounds)                                                                             # 점·하이픈·공백을 지워 국가 세번 표기 차이를 제거
-    unknown = [written for written, digits in long_codes(answer) if digits not in known]                                # 6자리 초과로 답한 번호 중 근거에 없는 표현만 추림
-    return [f"근거에 없는 품목번호가 있습니다: {', '.join(dict.fromkeys(unknown))}"] if unknown else []                               # 새로운 번호가 없으면 빈 목록으로 통과 표시
+    known = re.sub(r"[.\-\s]", "", grounds)                                                # 점·하이픈·공백을 지워 국가 세번 표기 차이를 제거
+    unknown = [written for written, digits in long_codes(answer) if digits not in known]   # 6자리 초과로 답한 번호 중 근거에 없는 표현만 추림
+    return [f"근거에 없는 품목번호가 있습니다: {', '.join(dict.fromkeys(unknown))}"] if unknown else []  # 새로운 번호가 없으면 빈 목록으로 통과 표시
 
 
 # ==============================================================
@@ -151,88 +154,90 @@ def check_written_codes(answer: str, grounds: str) -> list[str]:
 def check_compared_codes(answer: str, documents: list[EvidenceDocument], candidates: list[HsCandidate],
                          target_evidence: dict[str, list[str]]) -> list[str]:
     if len(target_evidence) < 2:
-        return []                                                                                                       # 비교 질문이 아니면 대상 간 세부 번호 비교는 생략
-    cited = {doc_id for ids in target_evidence.values() for doc_id in ids}                                              # 대상별 확인된 사례 ID 목록들을 하나의 집합으로 펼침
-    wanted = {item["hs6"] for item in candidates}                                                                       # 답변에서 확인할 비교 대상의 HS6 후보 집합
-    written = {digits for _, digits in long_codes(answer)}                                                              # 표기 구두점을 정리한 답변 번호 집합
+        return []                                                              # 비교 질문이 아니면 대상 간 세부 번호 비교는 생략
+    cited = {doc_id for ids in target_evidence.values() for doc_id in ids}     # 대상별 확인된 사례 ID 목록들을 하나의 집합으로 펼침
+    wanted = {item["hs6"] for item in candidates}                              # 답변에서 확인할 비교 대상의 HS6 후보 집합
+    written = {digits for _, digits in long_codes(answer)}                     # 표기 구두점을 정리한 답변 번호 집합
 
-    for doc in documents:                                                                                               # 검색 순위가 가장 앞선 해당 결정 하나만 본다
+    for doc in documents:                                                                         # 검색 순위가 가장 앞선 해당 결정 하나만 본다
         if doc["id"] not in cited or doc["kind"] != "case":
-            continue                                                                                                    # 대상별 근거로 확인되지 않은 문서는 번호 비교에서 제외
-        for hs6 in wanted:                                                                                              # 각 후보 코드별로 원문 결정의 세부 번호 분기를 확인
-            codes = {code: re.sub(r"\D", "", code) for code in doc["decision"]["decided_codes"]}                        # 원문에 저장된 결정 세번의 구분 기호 제거
-            split = {code: digits for code, digits in codes.items() if digits.startswith(hs6) and len(digits) == 10}    # HS6 접두부가 같고 한국 세부 코드가 10자리인 항목만 비교
+            continue                                                                              # 대상별 근거로 확인되지 않은 문서는 번호 비교에서 제외
+        for hs6 in wanted:                                                                        # 각 후보 코드별로 원문 결정의 세부 번호 분기를 확인
+            codes = {code: re.sub(r"\D", "", code) for code in doc["decision"]["decided_codes"]}  # 원문에 저장된 결정 세번의 구분 기호 제거
+            # HS6 접두부가 같고 한국 세부 코드가 10자리인 항목만 비교
+            split = {code: digits for code, digits in codes.items() if digits.startswith(hs6) and len(digits) == 10}
             if len(set(split.values())) > 1:
-                missing = [code for code, digits in split.items() if digits not in written]                             # 같은 HS6 아래의 원문 10자리 코드 중 답에 빠진 항목
+                missing = [code for code, digits in split.items() if digits not in written]       # 같은 HS6 아래의 원문 10자리 코드 중 답에 빠진 항목
                 return ([f"같은 {hs6[:4]}.{hs6[4:]} 안의 세부 번호 차이가 빠졌습니다: {', '.join(missing)} ({doc['id']})"]
-                        if missing else [])                                                                             # 빠진 번호가 있을 때만 한 건의 검증 사유로 반환
-    return []                                                                                                           # 비교 대상의 원문 번호가 모두 답에 있으면 통과
+                        if missing else [])                                                       # 빠진 번호가 있을 때만 한 건의 검증 사유로 반환
+    return []                                                                                     # 비교 대상의 원문 번호가 모두 답에 있으면 통과
 
 
 # ==============================================================
 # 답변에 적은 날짜(유효기간·기준일)가 근거나 질문에 있는 날짜인지 확인
 # ==============================================================
 def check_dates(answer: str, grounds: str) -> list[str]:
-    known = {re.sub(r"\D", "", value) for value in DATE.findall(grounds)}                                               # 근거 날짜의 구분 기호를 제거해 비교 기준 집합 구성
-    unknown = [value for value in DATE.findall(answer) if re.sub(r"\D", "", value) not in known]                        # 답변 날짜 중 근거에서 찾지 못한 값만 선택
-    return [f"근거에 없는 날짜가 있습니다: {', '.join(dict.fromkeys(unknown))}"] if unknown else []                                 # 근거에 없는 날짜가 없으면 통과 목록은 비움
+    known = {re.sub(r"\D", "", value) for value in DATE.findall(grounds)}                         # 근거 날짜의 구분 기호를 제거해 비교 기준 집합 구성
+    unknown = [value for value in DATE.findall(answer) if re.sub(r"\D", "", value) not in known]  # 답변 날짜 중 근거에서 찾지 못한 값만 선택
+    return [f"근거에 없는 날짜가 있습니다: {', '.join(dict.fromkeys(unknown))}"] if unknown else []           # 근거에 없는 날짜가 없으면 통과 목록은 비움
 
 
 # ==============================================================
 # 필수 항목: HS 후보가 있으면 답에 번호가 있어야 하고, 나눠 분류하는 대상마다 번호가 있어야 한다
 # ==============================================================
 def check_required(answer: str, candidates: list[HsCandidate], case: dict | None = None) -> list[str]:
-    written = re.sub(r"(?<=\d)[.\-](?=\d)", "", answer)                                                                 # 1234.56 같은 HS 표기 구분자를 제거해 부분 문자열 검사
-    by_component: dict[str, list[str]] = {}                                                                             # 품목 구성 요소별 후보 코드를 모을 임시 색인
-    digits: int = 6                                                                                                     # 답에 있어야 하는 자릿수
+    written = re.sub(r"(?<=\d)[.\-](?=\d)", "", answer)  # 1234.56 같은 HS 표기 구분자를 제거해 부분 문자열 검사
+    by_component: dict[str, list[str]] = {}              # 품목 구성 요소별 후보 코드를 모을 임시 색인
+    digits: int = 6                                      # 답에 있어야 하는 자릿수
     main: list[dict] = [item for item in (case or {}).get("items") or [] if not item["reference_only"]]
 
-    if any(item["status"] not in ("READY", "DONE") for item in main):                                                   # 미확정 상담은 선정한 자리까지만 말하게 되어 있음
+    if any(item["status"] not in ("READY", "DONE") for item in main):  # 미확정 상담은 선정한 자리까지만 말하게 되어 있음
         digits = min(len(current_code(item)) for item in main if item["status"] not in ("READY", "DONE"))
 
-        if digits < 4:                                                                                                  # 호를 못 정했으면 번호를 요구하지 않음
+        if digits < 4:                                                      # 호를 못 정했으면 번호를 요구하지 않음
             return []
         digits = min(digits, 6)
-    for item in candidates:                                                                                             # 각 품목 대상이 답변에서 번호를 받았는지 확인할 후보를 구성
-        by_component.setdefault(item["component"], []).append(item["hs6"])                                              # 키가 없으면 빈 목록을 배치한 후 해당 대상 후보를 추가
-    missing = [name for name, codes in by_component.items() if not any(code[:digits] in written for code in codes)]              # 후보 중 어느 것도 언급되지 않은 품목 대상만 선택
-    return [f"답변에 HS 번호가 빠졌습니다: {', '.join(missing)}"] if missing else []                                               # 번호 누락 대상이 없으면 빈 목록으로 통과
+    for item in candidates:                                                 # 각 품목 대상이 답변에서 번호를 받았는지 확인할 후보를 구성
+        by_component.setdefault(item["component"], []).append(item["hs6"])  # 키가 없으면 빈 목록을 배치한 후 해당 대상 후보를 추가
+    # 후보 중 어느 것도 언급되지 않은 품목 대상만 선택
+    missing = [name for name, codes in by_component.items() if not any(code[:digits] in written for code in codes)]
+    return [f"답변에 HS 번호가 빠졌습니다: {', '.join(missing)}"] if missing else []   # 번호 누락 대상이 없으면 빈 목록으로 통과
 
 
 # ==============================================================
 # L2 정형 답변 검사: 정해진 문장이 요청한 한국 관세율 문서와 정확히 맞는지 코드로 확인
 # 일반 코드 검사(인용·세율 숫자·번호·날짜·분류 단정)는 review 가 따로 수행하고, 여기서는 정형 답변에만 필요한 조건을 본다.
 # ==============================================================
-def check_direct_answer(answer: str, documents: list[EvidenceDocument], analysis: dict, restrictions: list[DataRestriction]) -> list[str]:
-    codes: list[str] = analysis.get("hs_codes", [])                                                                     # 질문에서 읽은 코드
-    problems: list[str] = []                                                                                            # 정형 답변 조건 위반 목록
+def check_direct_answer(answer: str, documents: list[EvidenceDocument], analysis: dict,
+                        restrictions: list[DataRestriction]) -> list[str]:
+    codes: list[str] = analysis.get("hs_codes", [])                                      # 질문에서 읽은 코드
+    problems: list[str] = []                                                             # 정형 답변 조건 위반 목록
 
-    if restrictions or analysis.get("importers") != ["KOR"] or len(codes) != 1:                                         # 단순 한국 관세율 조회 조건
-        problems.append("정형 답변 대상 조건이 아닙니다.")                                                                           # 조건 자체가 어긋남
-    tariffs = [doc for doc in documents if doc["kind"] == "tariff"]                                                     # 관세율 문서
+    if restrictions or analysis.get("importers") != ["KOR"] or len(codes) != 1:  # 단순 한국 관세율 조회 조건
+        problems.append("정형 답변 대상 조건이 아닙니다.")                                    # 조건 자체가 어긋남
+    tariffs = [doc for doc in documents if doc["kind"] == "tariff"]              # 관세율 문서
 
-    if len(documents) != 1 or len(tariffs) != 1:                                                                        # 근거는 관세율 문서 하나뿐이어야 한다
-        problems.append("정형 답변은 관세율 문서 하나만 근거로 삼을 수 있습니다.")                                                             # 사례·규정이 섞인 경우 포함
+    if len(documents) != 1 or len(tariffs) != 1:             # 근거는 관세율 문서 하나뿐이어야 한다
+        problems.append("정형 답변은 관세율 문서 하나만 근거로 삼을 수 있습니다.")  # 사례·규정이 섞인 경우 포함
     elif len(codes) == 1:
-        doc = tariffs[0]                                                                                                # 유일한 관세율 문서
-        code = re.sub(r"\D", "", codes[0])                                                                              # 정규화한 요청 코드
+        doc = tariffs[0]                                     # 유일한 관세율 문서
+        code = re.sub(r"\D", "", codes[0])                   # 정규화한 요청 코드
 
         if doc["id"] != f"TARIFF:KOR:{code[:6]}":
-            problems.append(f"요청한 한국 HS6의 관세율 문서가 아닙니다: {doc['id']}")                                                   # 영역·HS6 불일치
+            problems.append(f"요청한 한국 HS6의 관세율 문서가 아닙니다: {doc['id']}")  # 영역·HS6 불일치
 
         if not doc["rates"] or doc["national_count"] < 1:
-            problems.append("관세율 표에 세부 번호가 없습니다.")                                                                      # 표시할 세율 행 없음
+            problems.append("관세율 표에 세부 번호가 없습니다.")         # 표시할 세율 행 없음
 
         if len(code) == 10 and any(re.sub(r"\D", "", rate["national_code"]) != code for rate in doc["rates"]):
-            problems.append("HSK 10자리 조회인데 입력한 번호와 정확히 같지 않은 세부 번호가 표에 있습니다.")                                          # 정규화 코드의 정확한 일치
-        cited = set(CITATION.findall(answer))                                                                           # 답변이 인용한 근거 ID
+            problems.append("HSK 10자리 조회인데 입력한 번호와 정확히 같지 않은 세부 번호가 표에 있습니다.")  # 정규화 코드의 정확한 일치
+        cited = set(CITATION.findall(answer))                                   # 답변이 인용한 근거 ID
 
         if cited != {doc["id"]}:
-            problems.append("정형 답변이 관세율 문서 외의 근거를 인용했거나 인용하지 않았습니다.")                                                   # 인용은 해당 문서 하나
+            problems.append("정형 답변이 관세율 문서 외의 근거를 인용했거나 인용하지 않았습니다.")  # 인용은 해당 문서 하나
     if DIRECT_NOTICE not in answer:
-        problems.append("정형 답변의 고정 안내 문구가 없습니다.")                                                                       # 확정 아님 안내 누락
-    return problems                                                                                                     # 비어 있으면 정형 답변 조건 충족
-
+        problems.append("정형 답변의 고정 안내 문구가 없습니다.")                      # 확정 아님 안내 누락
+    return problems                                                    # 비어 있으면 정형 답변 조건 충족
 
 
 # ==============================================================
@@ -244,14 +249,14 @@ class TradeVerificationService:
     # ==============================================================
     # 인스턴스 멤버 변수 (값은 기존 객체 조립 또는 생성자 초기화에서 할당)
     # ==============================================================
-    client: OpenAI                                                                                                      # 코드 검사 통과 후 의미 검증 모델을 호출하는 접속 객체
+    client: OpenAI  # 코드 검사 통과 후 의미 검증 모델을 호출하는 접속 객체
 
     # ==============================================================
     # Controller에서 생성한 OpenAI Client를 주입받음
     # 검증 모델 호출에도 요청 추적 여부에 맞는 Client를 공유한다.
     # ==============================================================
     def __init__(self, client: OpenAI) -> None:
-        self.client = client                                                                                            # 의미 검증을 호출할 요청 공용 Client를 보관
+        self.client = client                     # 의미 검증을 호출할 요청 공용 Client를 보관
 
     # ==============================================================
     # 현재 State의 답변·문서·조건을 검사하고 최초 실패 또는 의미 검증 결과를 반환
@@ -259,20 +264,21 @@ class TradeVerificationService:
     # Workflow가 이 결과에 시도 이력을 붙이고 Supervisor가 복구 여부를 결정한다.
     # ==============================================================
     def review(self, state: TradeState) -> VerificationReport:
-        answer = state["answer"]                                                                                        # 검증할 생성 답변
-        documents = state["documents"]                                                                                  # 답변의 근거가 되는 문서 목록
-        candidates: list[HsCandidate] = state.get("hs_candidates") or []                                                # 검색에서 HS 후보가 없을 수 있어 빈 목록으로 정규화
+        answer = state["answer"]                                          # 검증할 생성 답변
+        documents = state["documents"]                                    # 답변의 근거가 되는 문서 목록
+        candidates: list[HsCandidate] = state.get("hs_candidates") or []  # 검색에서 HS 후보가 없을 수 있어 빈 목록으로 정규화
 
         # --------------------------------------------------------------
         # 1단계: 코드 규칙 검사 (데이터 정책·근거 부족 표식·관세 문서 정합성)
         # --------------------------------------------------------------
-        if problems := policy_violations(answer, documents, state.get("restrictions") or []):                           # 정책 위반은 의미 검증 모델을 부르기 전에 판정
-            return self.report("policy_violation", problems, "code")                                                    # 데이터 정책 위반은 복구 가능한 주장 오류와 구분
-        if answer.startswith(WITHHOLD_MARK):                                                                            # 생성 모델의 근거 부족 표시를 구조화된 코드 판정으로 변환
-            return self.report("insufficient", [answer.removeprefix(WITHHOLD_MARK).strip() or "근거 부족"], "code")         # 표식 자체를 제거해 답변 보류 이유만 보존
-        if problems := check_tariff_documents(documents, state["analysis"], candidates,                                 # 관세 문서 자체에 문제가 있으면 생성 문장의 재작성으로 고칠 수 없음
+        if problems := policy_violations(answer, documents, state.get("restrictions") or []):  # 정책 위반은 의미 검증 모델을 부르기 전에 판정
+            return self.report("policy_violation", problems, "code")                           # 데이터 정책 위반은 복구 가능한 주장 오류와 구분
+        if answer.startswith(WITHHOLD_MARK):                                                   # 생성 모델의 근거 부족 표시를 구조화된 코드 판정으로 변환
+            # 표식 자체를 제거해 답변 보류 이유만 보존
+            return self.report("insufficient", [answer.removeprefix(WITHHOLD_MARK).strip() or "근거 부족"], "code")
+        if problems := check_tariff_documents(documents, state["analysis"], candidates,        # 관세 문서 자체에 문제가 있으면 생성 문장의 재작성으로 고칠 수 없음
                                               state["reference"]["evaluated_date"]):
-            return self.report("invalid_data", problems, "code")                                                        # 잘못된 관세 행은 답변 재작성으로 해결할 수 없는 데이터 문제
+            return self.report("invalid_data", problems, "code")                               # 잘못된 관세 행은 답변 재작성으로 해결할 수 없는 데이터 문제
 
         # --------------------------------------------------------------
         # 2단계: 답변 문자열 검사 묶음
@@ -283,32 +289,33 @@ class TradeVerificationService:
                     + check_written_codes(answer, state["grounds"]) + check_dates(answer, state["grounds"])
                     + check_required(answer, candidates, state.get("classification"))
                     + check_compared_codes(answer, documents, candidates, state.get("target_evidence") or {})
-                    + check_stance_wording(answer, judge(QuestionAnalysis(**state["analysis"]))))          # 인용·품목번호·날짜·대상별 필수항목 검사를 한 목록으로 결합
-        if state.get("answer_mode") == "template":                                                                      # 정형 답변이면 정형 답변 조건도 함께 검사
-            problems += check_direct_answer(answer, documents, state["analysis"], state.get("restrictions") or [])      # 요청 코드·문서·인용·고정 안내 일치
-        if problems:                                                                                                    # 코드 검사 결과가 있으면 의미 검증 API보다 먼저 종료
-            return self.report("unsupported", problems, "code")                                                         # 문제 목록을 Supervisor에 전달해 복구 경로 선택에 활용
-        if state.get("answer_mode") == "template":                                                                      # 코드 검사를 모두 통과한 정형 답변은 문장 주장이 없어 의미 검증 모델을 부르지 않는다
-            return self.report("supported", [], "code")                                                                 # 모델 호출 없는 지원 판정
+                    + check_stance_wording(answer, judge(QuestionAnalysis(**state["analysis"]))))  # 인용·품목번호·날짜·대상별 필수항목 검사를 한 목록으로 결합
+        if state.get("answer_mode") == "template":                                                 # 정형 답변이면 정형 답변 조건도 함께 검사
+            # 요청 코드·문서·인용·고정 안내 일치
+            problems += check_direct_answer(answer, documents, state["analysis"], state.get("restrictions") or [])
+        if problems:                                                                               # 코드 검사 결과가 있으면 의미 검증 API보다 먼저 종료
+            return self.report("unsupported", problems, "code")                                    # 문제 목록을 Supervisor에 전달해 복구 경로 선택에 활용
+        if state.get("answer_mode") == "template":                                                 # 코드 검사를 모두 통과한 정형 답변은 문장 주장이 없어 의미 검증 모델을 부르지 않는다
+            return self.report("supported", [], "code")                                            # 모델 호출 없는 지원 판정
 
         # --------------------------------------------------------------
         # 3단계: LLM 의미 검증 (코드 검사를 통과한 답변만)
         # --------------------------------------------------------------
-        tariff = any(doc["kind"] == "tariff" for doc in documents)                                                      # 관세율 표가 있으면 수치 판단과 문장 판단을 분리
-        schema: type[BaseModel]                                                                                         # LLM 구조화 응답을 검증할 Pydantic 스키마
-        prompt: str                                                                                                     # 검증 단계에서 사용할 시스템 프롬프트
+        tariff = any(doc["kind"] == "tariff" for doc in documents)                            # 관세율 표가 있으면 수치 판단과 문장 판단을 분리
+        schema: type[BaseModel]                                                               # LLM 구조화 응답을 검증할 Pydantic 스키마
+        prompt: str                                                                           # 검증 단계에서 사용할 시스템 프롬프트
         if tariff:
-            schema = ClaimVerdict                                                                                       # 주장 단위 판정 응답 스키마
-            prompt = CLAIM_PROMPT                                                                                       # 관세 표의 수치 검증은 코드가 끝난 뒤 주장 단위 판정만 모델에 맡기는 프롬프트
+            schema = ClaimVerdict                                                             # 주장 단위 판정 응답 스키마
+            prompt = CLAIM_PROMPT                                                             # 관세 표의 수치 검증은 코드가 끝난 뒤 주장 단위 판정만 모델에 맡기는 프롬프트
         else:
-            schema = Verdict                                                                                            # 일반 근거 검증 판정 응답 스키마
-            prompt = VERIFY_PROMPT                                                                                      # 관세 표가 없을 때 쓰는 일반 근거 검증 프롬프트
-        kind = "분류 원칙을 묻는 개념 질문 (품목번호 불필요)" if state["plan"].get("concept") else "물품에 관한 질문"                            # 프롬프트에 질문 성격을 알려 HS 요구 조건을 구분
+            schema = Verdict                                                                  # 일반 근거 검증 판정 응답 스키마
+            prompt = VERIFY_PROMPT                                                            # 관세 표가 없을 때 쓰는 일반 근거 검증 프롬프트
+        kind = "분류 원칙을 묻는 개념 질문 (품목번호 불필요)" if state["plan"].get("concept") else "물품에 관한 질문"  # 프롬프트에 질문 성격을 알려 HS 요구 조건을 구분
         result = ask_structured(self.client, schema, prompt,
-                                f"{state['grounds']}\n\n질문 유형: {kind}\n\n검증할 답변:\n{answer}")                            # 답변 생성 때 쓰인 동일 근거와 답을 함께 검증 요청
-        if result is None:                                                                                              # 모델 호출 또는 구조화 응답을 얻지 못하면 지원 판정으로 간주하지 않음
-            return self.report("unavailable", [], "llm")                                                                # 판정 실패는 supported와 구분되는 실행 불가 상태로 기록
-        return self.report(result.verdict, result.problems, "llm")                                                      # LLM 구조화 판정을 공통 결과 형식으로 반환
+                                f"{state['grounds']}\n\n질문 유형: {kind}\n\n검증할 답변:\n{answer}")  # 답변 생성 때 쓰인 동일 근거와 답을 함께 검증 요청
+        if result is None:                                                                    # 모델 호출 또는 구조화 응답을 얻지 못하면 지원 판정으로 간주하지 않음
+            return self.report("unavailable", [], "llm")                                      # 판정 실패는 supported와 구분되는 실행 불가 상태로 기록
+        return self.report(result.verdict, result.problems, "llm")                            # LLM 구조화 판정을 공통 결과 형식으로 반환
 
     # ==============================================================
     # 코드 또는 LLM에서 나온 판정을 공통 dict로 정리
@@ -316,10 +323,11 @@ class TradeVerificationService:
     # ==============================================================
     def report(self, verdict: str, problems: list[str], source: Literal["code", "llm"]) -> VerificationReport:
         logger.info("답변 검증: verdict=%s source=%s%s", verdict, source,
-                    f" problems={[item[:120] for item in problems[:3]]}" if problems else "")                           # 판정 종류·출처와 걸린 점(앞 3개, 120자)을 실행 로그에 기록
+                    f" problems={[item[:120] for item in problems[:3]]}" if problems else "")  # 판정 종류·출처와 걸린 점(앞 3개, 120자)을 실행 로그에 기록
         if detail_log.enabled():
             decision = "PASSED" if verdict == "supported" else "ERROR" if verdict == "unavailable" else "BLOCKED"
-            detail_log.guard_event("verification", decision, "LLM_JUDGE" if source == "llm" else "VALIDATION", rule=verdict,
-                                   problems=problems, location=detail_log.location(2),                               # 판정을 내린 review 의 줄
+            detail_log.guard_event("verification", decision, "LLM_JUDGE" if source == "llm" else "VALIDATION",
+                                   rule=verdict,
+                                   problems=problems, location=detail_log.location(2),         # 판정을 내린 review 의 줄
                                    call_path=detail_log.call_path(2, 6))
-        return {"verdict": verdict, "problems": problems, "source": source}                                             # Workflow와 Supervisor가 읽을 검증 State 조각
+        return {"verdict": verdict, "problems": problems, "source": source}                    # Workflow와 Supervisor가 읽을 검증 State 조각
