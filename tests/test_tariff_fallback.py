@@ -1,14 +1,10 @@
 """새해 세율 자료가 없을 때 이전 연도 자료를 쓰는지. 외부 호출은 없다."""
 
-import importlib                   # 엔진 모듈 동적 import
 from types import SimpleNamespace  # 가짜 저장소
 
-import pytest  # 테스트 도구
-
-from final_team2_fastapi.trade.engines.simple_project_graph.service.data_usage_service import (  # 세율 사용 정책
+from final_team2_fastapi.trade.core.service.data_usage_service import (                     # 세율 사용 정책
     DataUsagePolicy, read_with_fallback)
-
-ENGINES = ["simple_project", "simple_project_graph"]  # 두 엔진
+from final_team2_fastapi.trade.core.service.trade_search_service import TradeSearchService  # 검색 서비스
 
 
 # ==============================================================
@@ -60,12 +56,10 @@ def test_rows_are_read_at_year_end_and_marked():
 
 
 # ==============================================================
-# 두 엔진 모두 대체 조회를 쓰는지
+# 검색 서비스가 대체 조회를 쓰는지
 # ==============================================================
-@pytest.mark.parametrize("engine", ENGINES)
-def test_every_engine_reads_with_fallback(engine):
-    service = importlib.import_module(f"final_team2_fastapi.trade.engines.{engine}.service.trade_search_service")
-    search = object.__new__(service.TradeSearchService)
+def test_search_reads_with_fallback():
+    search = object.__new__(TradeSearchService)
     asked = []
     search.repository = SimpleNamespace(tariff_artifacts=lambda codes: {code: ["A2026"] for code in codes},
                                         rates_for=lambda *args: asked.append(args[3]) or {})

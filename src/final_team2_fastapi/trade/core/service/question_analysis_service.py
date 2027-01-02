@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field                      # 구조화 출력 �
 
 from final_team2_fastapi.trade.core.model.rule_model import drop_accessories
 from final_team2_fastapi.trade.core.config import ANSWER_MODEL
-from ..detail_log import DetailLogCallback, log_exception, write                                  # 상세 로그(TRADE_DETAIL_LOG=1 일 때만 기록)
+from final_team2_fastapi.trade.core.detail_log import DetailLogCallback, log_exception, write     # 상세 로그(TRADE_DETAIL_LOG=1 일 때만 기록)
 from final_team2_fastapi.trade.core.llm_provider import create_local_chat_model, is_local_answer  # 화면에서 고른 답변 LLM
 from final_team2_fastapi.trade.core.performance import PerformanceCallback                        # LLM 호출 시간·토큰 측정 callback                                                                                                # 질문 분석·근거 검증 모델 이름
 from final_team2_fastapi.trade.core.model.state_model import QuestionReference                    # 기준일 정보 자료형

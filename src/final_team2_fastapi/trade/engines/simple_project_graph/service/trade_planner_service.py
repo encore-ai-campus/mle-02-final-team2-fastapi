@@ -11,16 +11,20 @@ from datetime import datetime  # Oracle 날짜 문자열을 기준일 해석용 
 from openai import OpenAI              # 외부에서 전달받는 모델 Client 타입
 from pydantic import BaseModel, Field  # 재검색 모델의 구조화 응답 스키마
 
-from final_team2_fastapi.trade.core.config import MAX_COUNTRIES                # 한 질문에서 세율을 확인할 최대 관세 영역 수
-from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState  # 계획·State·제한 자료형
+from final_team2_fastapi.trade.core.config import MAX_COUNTRIES                                  # 한 질문에서 세율을 확인할 최대 관세 영역 수
+from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                    # 계획·State·제한 자료형
 # 질문 분석 스키마·호출과 기준일 해석을 사용
-from .question_analysis_service import (QuestionAnalysis, QuestionAnalysisService, direct_tariff_analysis,
-                                        direct_tariff_query, ask_structured, reference_in_question)
-from .trade_rule_navigation_service import rule_navigation_enabled             # 규정 단계 켜기·끄기
-from ..repository.trade_repository import today_text                           # Oracle 조회 기준과 같은 형식의 오늘 날짜 문자열 제공
+from final_team2_fastapi.trade.core.service.question_analysis_service import (QuestionAnalysis,
+                                                                              QuestionAnalysisService,
+                                                                              direct_tariff_analysis,
+                                                                              direct_tariff_query, ask_structured,
+                                                                              reference_in_question)
+# 규정 단계 켜기·끄기
+from final_team2_fastapi.trade.core.service.trade_rule_navigation_service import rule_navigation_enabled
+from final_team2_fastapi.trade.core.today import today_text                                      # Oracle 조회 기준과 같은 형식의 오늘 날짜 문자열 제공
 # 되물을 질문, 품목표 확인 (네 패키지 같음)
 from final_team2_fastapi.trade.core.service.question_intent_service import is_unclear, needs_names, words_to_find
-from .trade_search_service import TradeSearchService                           # Planner 가 정책·제한 조회에 쓰는 검색 서비스
+from final_team2_fastapi.trade.core.service.trade_search_service import TradeSearchService       # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 
 logger = logging.getLogger(__name__)  # 재검색 계획 실행을 이 Service의 로그 범주로 구분
 

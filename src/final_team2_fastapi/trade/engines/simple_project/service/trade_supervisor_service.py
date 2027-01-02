@@ -11,11 +11,12 @@
 
 # State 와 Supervisor 변경값 자료형
 from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState, VerificationReport
-from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer
-from .trade_followup_service import follow_questions
+from final_team2_fastapi.trade.core.service.trade_candidate_tree_service import (intermediate_answer, is_asking,
+                                                                                 review_answer)
+from final_team2_fastapi.trade.core.service.trade_followup_service import follow_questions
 # 되묻는 문장 (네 패키지 같음)
 from final_team2_fastapi.trade.core.service.question_intent_service import UNCLEAR_ANSWER, is_unclear
-from .trade_answer_service import PROCEDURE_ANSWER                                       # 물품 없는 FTA·관세 절차 질문의 고정 안내문
+from .trade_answer_service import PROCEDURE_ANSWER                                               # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 
 MAX_SUPERVISOR_STEPS = 12  # Agent에서 되돌아오는 순환에 대한 요청당 업무 상한
 MAX_RECOVERY = 1           # 재검색과 재생성에 공통으로 쓰는 한 번의 복구 기회

@@ -5,14 +5,15 @@
 
 import logging  # 그래프 탐색 실패의 예외 종류만 기록
 
-from ..config import GRAPH_PATH_LIMIT, MAX_GRAPH_CASES, MAX_GRAPH_START       # 탐색당 행·자동 시작 사례·추가 그래프 근거의 개수 상한
+from ..config import GRAPH_PATH_LIMIT, MAX_GRAPH_CASES, MAX_GRAPH_START                            # 탐색당 행·자동 시작 사례·추가 그래프 근거의 개수 상한
 # 원천별 RAG·그래프 허용 플래그와 자료 종류
-from .data_usage_service import CLSF_DECISION, GRAPH_PATH, HS_CODE, RAG_PATH, RULE_DOC, DataUsagePolicy
-from .question_analysis_service import QuestionAnalysis                       # 시작 연번과 HS 코드를 담은 분석 스키마
-from .trade_search_service import cited_rules                                 # 질문이 직접 인용한 규정의 위치 키 계산
-from final_team2_fastapi.trade.core.model.evidence_model import CaseDocument  # 근거 문서 자료형
-from ..model.graph_model import GraphPath, GraphSearchResult, GraphTrace      # 그래프 경로·탐색 결과 자료형
-from ..repository.trade_repository import TradeRepository                     # Neo4j 조회 Repository
+from final_team2_fastapi.trade.core.service.data_usage_service import (CLSF_DECISION, GRAPH_PATH, HS_CODE, RAG_PATH,
+                                                                       RULE_DOC, DataUsagePolicy)
+from final_team2_fastapi.trade.core.service.question_analysis_service import QuestionAnalysis      # 시작 연번과 HS 코드를 담은 분석 스키마
+from final_team2_fastapi.trade.core.service.trade_search_service import cited_rules                # 질문이 직접 인용한 규정의 위치 키 계산
+from final_team2_fastapi.trade.core.model.evidence_model import CaseDocument                       # 근거 문서 자료형
+from ..model.graph_model import GraphPath, GraphSearchResult, GraphTrace                           # 그래프 경로·탐색 결과 자료형
+from ..repository.trade_repository import TradeRepository                                          # Neo4j 조회 Repository
 
 logger = logging.getLogger(__name__)  # 그래프 조회 실패를 오류 내용 대신 예외 종류로 기록
 

@@ -16,7 +16,8 @@ LLM 이 뽑은 사실(포장·결합 형태 등)은 질문 원문에 그 문구�
 import re                              # 확정 어조 표현을 정규식으로 찾음
 from typing import Literal, TypedDict  # 판단 결과 자료형과 허용 값 지정
 
-from .question_analysis_service import QuestionAnalysis, Presentation  # 분석 결과와 질문에 적힌 사실
+# 분석 결과와 질문에 적힌 사실
+from final_team2_fastapi.trade.core.service.question_analysis_service import QuestionAnalysis, Presentation
 
 # 분류 대상 유형
 Kind = Literal["concept", "comparison", "unassembled", "composite", "separate", "set_candidate", "insufficient",
