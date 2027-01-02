@@ -23,7 +23,7 @@ from ..model.classification_state_model import STAGE_LABELS, ClassificationCase,
 from ..model.hs_chapter_model import CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter
 from ..model.rule_model import asks_legal_judgment
 from ..detail_log import write
-from .trade_classification_service import RULE_UNIT                                      # 통칙 단위 이름
+from .trade_classification_service import RULE_UNIT                                        # 통칙 단위 이름
 from .goods_description_service import LEGAL, describe, either, left_out, path_conditions
 from .hs_code_util import masked_code
 from .question_analysis_service import QuestionAnalysis, ask_structured
@@ -32,22 +32,23 @@ from .trade_classification_stage_service import HOLD_TEXTS, quote_in
 from .trade_form_basis_service import Level, apply_answers, build_levels
 from .trade_form_reference_service import spec_names, standard_items
 from .trade_rate_guide_service import asks_other_fta
-from .trade_rule_navigation_service import (FACTS_HEADER, STEP_PROMPT, UNKNOWN_HEADER, ChapterSelection, HeadingPick, NoteCheck,
+from .trade_rule_navigation_service import (FACTS_HEADER, STEP_PROMPT, UNKNOWN_HEADER, ChapterSelection, HeadingPick,
+                                            NoteCheck,
                                             RuleNavigator, chapter_row, fact_source, split_facts, squash)
 
 UNKNOWN_PICK = "모름"
 NONE_PICK = "없음"
-CODE_QUESTION = "C|"                                              # 코드가 만든 질문 ID 의 머리
-MAX_ROOT_QUESTIONS = 5                                            # 처음 펼쳐 두는 질문 수
-MAX_QUESTIONS = 12                                                # 조건부 질문을 합친 전체 상한
-MAX_DEPTH = 3                                                     # 조건부 질문 깊이
-NOTE_CHARS = 14000                                                # 트리에 남기는 류별 주 원문 글자 수
-ASK_NOTE_CHARS = 16000                                            # 가지 질문에 넣는 주 원문 합계 글자 수
-ASK_CODE_CHARS = 20000                                            # 가지 질문에 넣는 후보 번호·품명 글자 수
-WIDE_CHAPTERS = 8                                                       # 넓게 고르는 류 수
-VAGUE_CHAPTER = re.compile(r"잡품|각종 제품")                              # 이름만으로 무엇이 들었는지 알 수 없는 류 (83, 96)
-WIDE_HEADINGS = 8                                                       # 트리에 보이는 호 수
-STEP_CHARS = 26000                                                      # 질문 트리 호출에 넣는 주 원문과 번호 목록의 글자 수 (원격 LLM 의 입력 한도 안)
+CODE_QUESTION = "C|"                     # 코드가 만든 질문 ID 의 머리
+MAX_ROOT_QUESTIONS = 5                   # 처음 펼쳐 두는 질문 수
+MAX_QUESTIONS = 12                       # 조건부 질문을 합친 전체 상한
+MAX_DEPTH = 3                            # 조건부 질문 깊이
+NOTE_CHARS = 14000                       # 트리에 남기는 류별 주 원문 글자 수
+ASK_NOTE_CHARS = 16000                   # 가지 질문에 넣는 주 원문 합계 글자 수
+ASK_CODE_CHARS = 20000                   # 가지 질문에 넣는 후보 번호·품명 글자 수
+WIDE_CHAPTERS = 8                        # 넓게 고르는 류 수
+VAGUE_CHAPTER = re.compile(r"잡품|각종 제품")  # 이름만으로 무엇이 들었는지 알 수 없는 류 (83, 96)
+WIDE_HEADINGS = 8                        # 트리에 보이는 호 수
+STEP_CHARS = 26000                       # 질문 트리 호출에 넣는 주 원문과 번호 목록의 글자 수 (원격 LLM 의 입력 한도 안)
 
 TREE_PROMPT = STEP_PROMPT.split("3) questions:")[0] + """3) candidates: [질문]에 적힌 사실만으로 6자리까지 좁혀지는 번호만 적습니다(6자리). fact_quote 는 질문의 말 그대로,
    quote 는 그 번호의 품명이나 그 류의 주에서 분류 조건을 그대로 옮깁니다. 4자리까지만 정해지면 headings 와 같은 내용이므로 candidates 를 비웁니다.
@@ -63,7 +64,7 @@ TREE_PROMPT = STEP_PROMPT.split("3) questions:")[0] + """3) candidates: [질문]
      번호, "해당하는지", 주·통칙의 해석, 본질적 특성은 묻지 않습니다. 질문에 이미 적힌 것은 묻지 않습니다.
    - 10자리 번호는 쓰지 마세요. 소호가 정해지면 시스템이 이어 묻습니다.
    - 가를 것이 없으면 split_questions 를 비웁니다. 번호를 모두 나열하거나 빠지는 이유를 쓰지 마세요."""
-COMPACT_JSON = "\nJSON 은 줄바꿈과 들여쓰기 없이 한 줄로 씁니다."          # 원격 LLM 은 JSON 을 들여 써서 출력의 약 30% 가 공백이었음
+COMPACT_JSON = "\nJSON 은 줄바꿈과 들여쓰기 없이 한 줄로 씁니다."                        # 원격 LLM 은 JSON 을 들여 써서 출력의 약 30% 가 공백이었음
 
 
 # ==============================================================
@@ -113,14 +114,14 @@ class TreeStep(BaseModel):
     # 이 단계에서는 예/아니요 질문을 쓰지 않으므로 빈 목록
     # ==============================================================
     @property
-    def questions(self) -> list:                                  # 규정 단계의 예/아니요 질문은 트리 질문으로 대신함
+    def questions(self) -> list:  # 규정 단계의 예/아니요 질문은 트리 질문으로 대신함
         return []
 
     # ==============================================================
     # 이 단계에서는 통칙 판단을 따로 하지 않으므로 None
     # ==============================================================
     @property
-    def whole(self) -> None:                                      # 세트·결합 물품은 이 경로를 쓰지 않음
+    def whole(self) -> None:  # 세트·결합 물품은 이 경로를 쓰지 않음
         return None
 
 
@@ -180,7 +181,8 @@ CASE_HEADINGS = 5
 def similar_cases(search, query: str) -> dict[str, str]:
     found: dict[str, str] = {}
 
-    for row in search.case_documents(QuestionAnalysis(goods=query), search.search(query, search.embed(query), "CLASSIFICATION_DECISION")):
+    for row in search.case_documents(QuestionAnalysis(goods=query),
+                                     search.search(query, search.embed(query), "CLASSIFICATION_DECISION")):
         for code in row["decision"].get("decided_codes") or row["decision"]["decided_hs6"]:
             found.setdefault(digits(code)[:4], row["decision"].get("item_name") or row["title"])
     return dict(list(found.items())[:CASE_HEADINGS])
@@ -216,19 +218,22 @@ PACK_WORDS = ("세트", "상자", "묶음", "모음", "꾸러미", "패키지")
 def one_goods(analysis: dict) -> bool:
     goods: str = " ".join((analysis.get("goods") or "").split())
     shown: dict = analysis.get("presentation") or {}
-    parts: list[str] = [name for name in (" ".join(part.split()) for part in analysis.get("components") or []) if name != goods]
+    parts: list[str] = [name for name in (" ".join(part.split()) for part in analysis.get("components") or [])
+                        if name != goods]
 
     if not (goods and parts) or analysis.get("question_kind") == "concept":
         return False
 
-    if shown.get("set_word") or shown.get("direct_sale", "not_stated") != "not_stated" or shown.get("packaging") == "separate":
+    if (shown.get("set_word") or shown.get("direct_sale", "not_stated") != "not_stated"
+            or shown.get("packaging") == "separate"):
         return False
 
-    if len(analysis.get("compare_targets") or []) > 1 or goods.endswith(PACK_WORDS) or not all(name in goods for name in parts):
+    if (len(analysis.get("compare_targets") or []) > 1 or goods.endswith(PACK_WORDS)
+            or not all(name in goods for name in parts)):
         return False
     spots: list[tuple[int, int]] = sorted((goods.find(name), goods.find(name) + len(name)) for name in parts)
 
-    if spots[-1][1] < len(goods):                                                       # 이름의 끝말이 구성품이 아니면 그 끝말이 물품 (삽과 갈퀴를 겸하는 공구)
+    if spots[-1][1] < len(goods):                                                        # 이름의 끝말이 구성품이 아니면 그 끝말이 물품 (삽과 갈퀴를 겸하는 공구)
         return True
     return not (len(spots) > 1 and LISTING.fullmatch(goods[spots[-2][1]:spots[-1][0]]))
 
@@ -244,7 +249,8 @@ def keep_goods(analysis: dict, choices: dict | None) -> dict:
         return analysis
     names: list[str] = [item["name"] for item in case["items"]] if case.get("tree") else [analysis["goods"]]
     return analysis | {"components": names, "compare_targets": [],
-                       "presentation": {**(analysis.get("presentation") or {}), "set_word": False, "packaging": "not_stated", "packaging_quote": ""}}
+                       "presentation": {**(analysis.get("presentation") or {}), "set_word": False,
+                                        "packaging": "not_stated", "packaging_quote": ""}}
 
 
 # ==============================================================
@@ -260,12 +266,12 @@ class TreeRuleNavigator(RuleNavigator):
     def __init__(self, client, headings, chunks, search_headings, guard: Callable[[str], dict | None],
                  find_cases: Callable[[str], dict[str, str]]) -> None:
         super().__init__(client, headings, chunks, search_headings)
-        self.find_cases = find_cases                                                    # 물품 이름 → {비슷한 결정 사례의 호: 물품 이름}
+        self.find_cases = find_cases                                                        # 물품 이름 → {비슷한 결정 사례의 호: 물품 이름}
         self.guard = guard
         self.plan: TreeStep | None = None
         self.blocked: dict | None = None
-        self.told: list[str] = []                                                       # 사용자가 답한 사실 (류 고르기에도 씀)
-        self.wide: list[WideHeading] = []                                               # 넓게 고른 호 (목록에 있는 것만)
+        self.told: list[str] = []                                                           # 사용자가 답한 사실 (류 고르기에도 씀)
+        self.wide: list[WideHeading] = []                                                   # 넓게 고른 호 (목록에 있는 것만)
         self.six_names: dict[str, str] = {row["hs_code"]: " ".join((row["name_ko"] or row["name_en"] or "").split())
                                           for row in headings if len(row["hs_code"]) == 6}
 
@@ -285,15 +291,19 @@ class TreeRuleNavigator(RuleNavigator):
         if choices.get("confirmed_chapters"):
             return super().choose_chapters(question, analysis, choices)
         about: str = (f"물품: {analysis.goods}\n[구성품]\n" + "\n".join(analysis.components or [analysis.goods])
-                      + (f"\n\n{FACTS_HEADER}\n" + "\n".join(f"- {fact}" for fact in self.told) if self.told else "") + f"\n\n질문: {question}")
-        listing: str = "\n".join(f"{code}: {name}" for code, name in CHAPTER_NAMES.items() if code not in RESERVED_CHAPTERS and code not in rejected)
+                      + (f"\n\n{FACTS_HEADER}\n" + "\n".join(f"- {fact}" for fact in self.told) if self.told else "")
+                      + f"\n\n질문: {question}")
+        listing: str = "\n".join(f"{code}: {name}" for code,
+                                 name in CHAPTER_NAMES.items() if code not in RESERVED_CHAPTERS
+                                 and code not in rejected)
         self.calls += 1
 
-        with ThreadPoolExecutor(max_workers=1) as pool:                                 # 사례 검색은 류 고르기를 기다리는 동안 함께 함
+        with ThreadPoolExecutor(max_workers=1) as pool:                                          # 사례 검색은 류 고르기를 기다리는 동안 함께 함
             task = pool.submit(copy_context().run, self.find_cases, analysis.goods or question)
             found: ChapterSelection | None = ask_structured(
                 self.client, ChapterSelection, WIDE_CHAPTER_PROMPT,
-                f"[류 목록]\n{listing}" + (f"\n\n[제외할 류]\n{', '.join(sorted(rejected))}" if rejected else "") + f"\n\n{about}")
+                f"[류 목록]\n{listing}" + (f"\n\n[제외할 류]\n{', '.join(sorted(rejected))}" if rejected else "")
+                + f"\n\n{about}")
             cases: dict[str, str] = {code: name for code, name in task.result().items()
                                      if code[:2] not in rejected and code in self.heading_names(code[:2])}
         reasons: dict[str, str] = {}
@@ -304,11 +314,12 @@ class TreeRuleNavigator(RuleNavigator):
                 reasons.setdefault(code, row.reason)
         if not reasons:
             return super().choose_chapters(question, analysis, choices)
-        vague: list[str] = [code for code, name in CHAPTER_NAMES.items() if VAGUE_CHAPTER.search(name) and code not in rejected]
-        listed: list[str] = list(dict.fromkeys([*list(reasons)[:WIDE_CHAPTERS], *vague]))      # 류 이름만 보고는 빠뜨리기 쉬운 류의 호는 늘 함께 보여 줌
+        vague: list[str] = [code for code, name in CHAPTER_NAMES.items() if VAGUE_CHAPTER.search(name)
+                            and code not in rejected]
+        listed: list[str] = list(dict.fromkeys([*list(reasons)[:WIDE_CHAPTERS], *vague]))  # 류 이름만 보고는 빠뜨리기 쉬운 류의 호는 늘 함께 보여 줌
         names: dict[str, str] = {code: name for chapter in listed for code, name in self.heading_names(chapter).items()}
 
-        for query in analysis.components or [analysis.goods]:                           # 품명 검색으로 찾은 호도 모델이 고를 목록에 더함
+        for query in analysis.components or [analysis.goods]:                       # 품명 검색으로 찾은 호도 모델이 고를 목록에 더함
             for code in dict.fromkeys(six[:4] for six in self.name_search(query)):
 
                 if code[:2] not in rejected and (name := self.heading_names(code[:2]).get(code)):
@@ -316,21 +327,28 @@ class TreeRuleNavigator(RuleNavigator):
         names |= {code: self.heading_names(code[:2])[code] for code in cases}
         before: dict[str, str] = {code: self.heading_names(code[:2])[code] for code in shown_headings(choices)
                                   if code[:2] not in rejected and code in self.heading_names(code[:2])}
-        names |= before                                                                 # 다시 찾을 때 처음 후보도 새 사실로 다시 따져 봄
+        names |= before                                                                            # 다시 찾을 때 처음 후보도 새 사실로 다시 따져 봄
         self.calls += 1
         picked: WideHeadings | None = ask_structured(self.client, WideHeadings, WIDE_HEADING_PROMPT,
-                                                     "[호 목록]\n" + "\n".join(f"{code}: {name}" for code, name in names.items())
-                                                     + ("\n\n[비슷한 결정 사례]\n" + "\n".join(f"{code}: {name}" for code, name in cases.items()) if cases else "")
-                                                     + ("\n\n[앞에서 보여 준 호]\n" + "\n".join(f"{code}: {name}" for code, name in before.items()) if before else "")
+                                                     "[호 목록]\n"
+                                                     + "\n".join(f"{code}: {name}" for code, name in names.items())
+                                                     + ("\n\n[비슷한 결정 사례]\n"
+                                                        + "\n".join(f"{code}: {name}" for code, name in cases.items())
+                                                        if cases else "")
+                                                     + ("\n\n[앞에서 보여 준 호]\n"
+                                                        + "\n".join(f"{code}: {name}" for code, name in before.items())
+                                                        if before else "")
                                                      + f"\n\n{about}")
         rows: dict[tuple, WideHeading] = {}
 
         for row in picked.headings if picked else []:
 
             if (code := digits(row.heading)[:4]) in names:
-                rows.setdefault((code, row.component.strip()), WideHeading(heading=code, component=row.component.strip()))
+                rows.setdefault((code, row.component.strip()),
+                                WideHeading(heading=code, component=row.component.strip()))
         self.wide = list(rows.values())[:WIDE_HEADINGS]
-        chapters: list[str] = list(dict.fromkeys(row.heading[:2] for row in self.wide)) or list(reasons)[:RULE_MAX_CHAPTERS]
+        chapters: list[str] = (list(dict.fromkeys(row.heading[:2] for row in self.wide))
+                               or list(reasons)[:RULE_MAX_CHAPTERS])
         return [chapter_row(code, reasons.get(code, "품명과 결정 사례 검색으로 찾은 류입니다."), "kept") for code in chapters], ""
 
     # ==============================================================
@@ -347,13 +365,14 @@ class TreeRuleNavigator(RuleNavigator):
             chosen: dict[str, str] = {code: name for code, name in names.items() if code in wide} or names
             lines: list[str] = [f"{code}: {name}" for code, name in chosen.items()]
             detail: list[str] = [line for code, name in chosen.items() for line in
-                                 [f"{code}: {name}", *(f"  {six}: {label}" for six, label in self.six_names.items() if six.startswith(code))]]
+                                 [f"{code}: {name}", *(f"  {six}: {label}" for six,
+                                                       label in self.six_names.items() if six.startswith(code))]]
             listing: str = "\n".join(detail)
             listing = listing if len(listing) <= room else "\n".join(lines)
             room -= len(listing)
             notes: list[str] = []
 
-            for unit in reversed(self.note_units(row["chapter"])):                      # 류의 주를 부의 주보다 먼저 넣음
+            for unit in reversed(self.note_units(row["chapter"])):  # 류의 주를 부의 주보다 먼저 넣음
                 text: str = self.note_text(unit)
 
                 if not text:
@@ -366,7 +385,8 @@ class TreeRuleNavigator(RuleNavigator):
                           + f"\n[호 목록]\n{listing}")
         content: str = (f"물품: {analysis.goods}\n구성품: {', '.join(analysis.components)}\n\n" + "\n\n".join(blocks)
                         + ("\n\n" + FACTS_HEADER + "\n" + "\n".join(f"- {fact}" for fact in facts) if facts else "")
-                        + ("\n\n" + UNKNOWN_HEADER + "\n" + "\n".join(f"- {row['question']}" for row in unknown) if unknown else "")
+                        + ("\n\n" + UNKNOWN_HEADER + "\n" + "\n".join(f"- {row['question']}" for row in unknown)
+                           if unknown else "")
                         + f"\n\n질문: {question}")
 
         self.blocked = self.guard(content)
@@ -376,7 +396,7 @@ class TreeRuleNavigator(RuleNavigator):
         self.calls += 1
         step = ask_structured(self.client, TreeStep, TREE_PROMPT + (COMPACT_JSON if is_local_answer() else ""), content)
 
-        if step is None and self.wide:                                                  # 질문 만들기에 실패해도 넓게 고른 호는 보여 줌
+        if step is None and self.wide:  # 질문 만들기에 실패해도 넓게 고른 호는 보여 줌
             step = TreeStep()
         self.plan = step or self.plan
         return step
@@ -394,8 +414,10 @@ class TreeRuleNavigator(RuleNavigator):
 
             if row.heading not in known:
                 known.add(row.heading)
-                picked.append({"heading": row.heading, "name": self.heading_names(row.heading[:2])[row.heading], "chapter": row.heading[:2],
-                               "component": row.component, "reason": "", "quote": "", "quote_found": False, "fact_quote": ""})
+                picked.append({"heading": row.heading, "name": self.heading_names(row.heading[:2])[row.heading],
+                               "chapter": row.heading[:2],
+                               "component": row.component, "reason": "", "quote": "", "quote_found": False,
+                               "fact_quote": ""})
         return picked[:WIDE_HEADINGS]
 
 
@@ -406,7 +428,7 @@ class TreeRuleNavigator(RuleNavigator):
 # ==============================================================
 def build_nodes(owners: dict[str, list[str]], heading_names: dict[str, str], rows: list[dict]) -> list[TreeNode]:
     named: dict[str, dict] = {row["code"]: row for row in rows}
-    below: dict[str, list[dict]] = {}                                               # {호나 소호: 바로 아래에서 고를 수 있는 번호}
+    below: dict[str, list[dict]] = {}                            # {호나 소호: 바로 아래에서 고를 수 있는 번호}
     nodes: list[TreeNode] = []
 
     for row in rows:
@@ -416,16 +438,18 @@ def build_nodes(owners: dict[str, list[str]], heading_names: dict[str, str], row
         groups: list[str] = []
         parent: str = row["parent"]
 
-        while parent in named and len(parent) not in (4, 6):                        # 부모를 따라 묶음을 지나 올라감
+        while parent in named and len(parent) not in (4, 6):     # 부모를 따라 묶음을 지나 올라감
             groups.insert(0, named[parent]["name"])
             parent = named[parent]["parent"]
         if parent not in named:
-            parent = row["code"][:4]                                                # 호 없이 류에 바로 달린 번호 (2424.00)
-        below.setdefault(parent, []).append({"code": row["code"], "parent": parent, "name": row["name"], "groups": groups})
+            parent = row["code"][:4]                             # 호 없이 류에 바로 달린 번호 (2424.00)
+        below.setdefault(parent, []).append({"code": row["code"], "parent": parent, "name": row["name"],
+                                             "groups": groups})
 
     for item_id, headings in owners.items():
         for heading in headings:
-            nodes.append({"code": heading, "parent": (named.get(heading) or {}).get("parent") or heading[:2], "name": heading_names.get(heading, ""),
+            nodes.append({"code": heading, "parent": (named.get(heading) or {}).get("parent") or heading[:2],
+                          "name": heading_names.get(heading, ""),
                           "component": item_id, "groups": []})
 
             for six in below.get(heading) or []:
@@ -446,7 +470,8 @@ def grounded(quote: str, codes: list[str], nodes: list[TreeNode], notes: dict[st
 # 모델 계획에서 확인되는 것만 남겨 트리로 만듦
 #   notes: {류 2자리: 주 원문}. 근거가 없는 선택지가 하나라도 있는 질문은 통째로 버림(그 번호는 그대로 남음)
 # ==============================================================
-def checked_tree(plan: TreeStep | None, items: list[ItemState], nodes: list[TreeNode], notes: dict[str, str], source: str,
+def checked_tree(plan: TreeStep | None, items: list[ItemState], nodes: list[TreeNode], notes: dict[str, str],
+                 source: str,
                  history: list | None = None) -> CandidateTree:
     codes: set[str] = {node["code"] for node in nodes if len(node["code"]) < 10}
     names: dict[str, str] = {squash(item["name"]): item["item_id"] for item in items}
@@ -461,7 +486,8 @@ def checked_tree(plan: TreeStep | None, items: list[ItemState], nodes: list[Tree
         item_id: str = names.get(squash(row.component), items[0]["item_id"])
         mine: list[TreeNode] = [node for node in nodes if node["component"] == item_id]
         options: list[dict] = [{"fact": " ".join(option.fact.split()), "quote": " ".join(option.quote.split()),
-                                "codes": list(dict.fromkeys(code for code in map(digits, option.codes) if code in codes))}
+                                "codes": list(dict.fromkeys(code for code in map(digits, option.codes)
+                                                            if code in codes))}
                                for option in row.options if option.fact.strip()]
         under: list[str] = []
         reason: str = ""
@@ -474,11 +500,13 @@ def checked_tree(plan: TreeStep | None, items: list[ItemState], nodes: list[Tree
             under = parent_row["options"][row.parent_option - 1]["codes"]
         level: int = depth.get(parent, 0) + 1
 
-        if not reason and (not row.question.strip() or len(options) < 2 or not all(option["codes"] for option in options)):
+        if (not reason and (not row.question.strip() or len(options) < 2
+                            or not all(option["codes"] for option in options))):
             reason = "선택지나 번호 부족"
         if not reason and len({tuple(sorted(option["codes"])) for option in options}) < 2:
             reason = "번호를 가르지 못함"
-        if not reason and under and not all(any(compatible(code, top) for top in under) for option in options for code in option["codes"]):
+        if (not reason and under and not all(any(compatible(code, top) for top in under) for option in options
+                                             for code in option["codes"])):
             reason = "상위 선택지 밖의 번호"
         if not reason and not all(grounded(option["quote"], option["codes"], mine, notes) for option in options):
             reason = "그 번호의 분류 조건이 아닌 근거"
@@ -494,7 +522,8 @@ def checked_tree(plan: TreeStep | None, items: list[ItemState], nodes: list[Tree
             continue
         question_id: str = f"Q{len(questions) + 1}"
         ids[row.number], depth[question_id] = question_id, level
-        questions.append({"id": question_id, "component": item_id, "text": row.question.strip(), "multi": row.multi, "parent": parent,
+        questions.append({"id": question_id, "component": item_id, "text": row.question.strip(), "multi": row.multi,
+                          "parent": parent,
                           "parent_option": row.parent_option - 1 if parent else 0, "options": options})
     base: list[dict] = []
 
@@ -505,18 +534,22 @@ def checked_tree(plan: TreeStep | None, items: list[ItemState], nodes: list[Tree
 
         for heading in (node["code"] for node in mine if len(node["code"]) == 4):
             narrow: list[dict] = [
-                {"component": item["item_id"], "code": digits(row.code), "fact": row.fact_quote.strip(), "quote": " ".join(row.quote.split())}
+                {"component": item["item_id"], "code": digits(row.code), "fact": row.fact_quote.strip(),
+                 "quote": " ".join(row.quote.split())}
                 for row in (plan.candidates if plan else [])
                 if digits(row.code) in codes and digits(row.code) != heading and digits(row.code).startswith(heading)
                 and quote_in(row.fact_quote, source) and grounded(row.quote, [digits(row.code)], mine, notes)]
 
-            if not narrow or any(code.startswith(heading) and not any(compatible(code, row["code"]) for row in narrow) for code in rooted):
-                narrow = [{"component": item["item_id"], "code": heading, "fact": "", "quote": ""}]   # 질문이 다른 번호도 다루면 좁히지 않음
+            if (not narrow or any(code.startswith(heading) and not any(compatible(code, row["code"]) for row in narrow)
+                                  for code in rooted)):
+                # 질문이 다른 번호도 다루면 좁히지 않음
+                narrow = [{"component": item["item_id"], "code": heading, "fact": "", "quote": ""}]
             base += narrow
 
     if dropped:
         write("execution", "candidate_tree_dropped", {"questions": dropped})
-    return {"nodes": nodes, "base": base, "questions": questions, "notes": {code: text[:NOTE_CHARS] for code, text in notes.items()}, "picks": {}}
+    return {"nodes": nodes, "base": base, "questions": questions,
+            "notes": {code: text[:NOTE_CHARS] for code, text in notes.items()}, "picks": {}}
 
 
 # ==============================================================
@@ -566,7 +599,8 @@ def code_question(item_id: str, nodes: list[TreeNode], live: list[str]) -> TreeQ
         upper = group[-1] if group else upper
         fact: str = f"{name} ({upper} 가운데)" if name.startswith("기타") and upper else name
         options.append({"fact": fact, "codes": [code], "quote": name, "group": group})
-    return {"id": CODE_QUESTION + item_id + "|" + "|".join(rows), "component": item_id, "text": text, "multi": False, "parent": "",
+    return {"id": CODE_QUESTION + item_id + "|" + "|".join(rows), "component": item_id, "text": text, "multi": False,
+            "parent": "",
             "parent_option": 0, "options": options}
 
 
@@ -618,7 +652,7 @@ def walk(tree: CandidateTree, ask: Callable[[TreeQuestion, int], object]) -> tup
         if not any(compatible(code, other) for code in mine for other in scope):
             return
         if not row["parent"] and len(heads) == 1 and any(code[:4] not in heads for code in mine):
-            return                                                                  # 그 호로 좁혀진 뒤에 물음
+            return                                                                                 # 그 호로 좁혀진 뒤에 물음
         shown.append(row)
 
         for index in apply(row, ask(row, depth)):
@@ -639,11 +673,11 @@ def walk(tree: CandidateTree, ask: Callable[[TreeQuestion, int], object]) -> tup
         while live[item_id]:
             mine = live[item_id]
 
-            if len(mine) == 1 and len(only := children_of(nodes, mine[0])) == 1:     # 하위가 하나뿐이면 바로 내려감
+            if len(mine) == 1 and len(only := children_of(nodes, mine[0])) == 1:              # 하위가 하나뿐이면 바로 내려감
                 live[item_id] = [only[0]["code"]]
                 continue
             if any(row["component"] == item_id and ask_state(row, chosen) for row in shown):
-                break                                                              # 모델 질문에 답이 남았으면 기다림
+                break                                                                         # 모델 질문에 답이 남았으면 기다림
             row = code_question(item_id, nodes, mine)
 
             if row is None or row["id"] in asked:
@@ -716,17 +750,22 @@ def judge_item(tree: CandidateTree, item: ItemState, live: list[str], chosen: li
             stage = name
 
             if len(found) != 1 or any(len(code) < level for code in live):
-                rows = [{"code": code, "name": named.get(code, "")} for code in (found if all(len(code) >= level for code in live) else live)]
+                rows = [{"code": code, "name": named.get(code, "")}
+                        for code in (found if all(len(code) >= level for code in live) else live)]
                 break
             code: str = found[0]
             facts: list[str] = facts_for(code)
-            selected[name] = {"code": code, "name": named.get(code, ""), "reason": "확인한 물품 사실로 좁혔어요." if facts else "하위 번호가 하나뿐이에요.",
+            selected[name] = {"code": code, "name": named.get(code, ""),
+                              "reason": "확인한 물품 사실로 좁혔어요." if facts else "하위 번호가 하나뿐이에요.",
                               "grounds": [f"관세율표 {masked_code(code)}"], "facts": facts}
             rows = [{"code": code, "name": named.get(code, "")}]
     top: str = next((selected[name]["code"] for name in ("SUBHEADING", "HEADING") if name in selected), "")
-    siblings: list[dict] = [{"code": node["code"], "name": node["name"], "reason": ""} for node in children_of(mine, top)] if top else []
-    return item | {"stage": stage, "selected": selected, "excluded": [gone[node["code"]] for node in mine if node["code"] in gone],
-                   "candidates": [{"code": row["code"], "name": row["name"], "reason": ""} for row in rows], "options": siblings,
+    siblings: list[dict] = [{"code": node["code"], "name": node["name"], "reason": ""}
+                            for node in children_of(mine, top)] if top else []
+    return item | {"stage": stage, "selected": selected, "excluded": [gone[node["code"]] for node in mine
+                                                                      if node["code"] in gone],
+                   "candidates": [{"code": row["code"], "name": row["name"], "reason": ""} for row in rows],
+                   "options": siblings,
                    "conditions": [], "hold_reason": "", "hold_text": "", "proposal": None, "verified": False}
 
 
@@ -734,7 +773,8 @@ def judge_item(tree: CandidateTree, item: ItemState, live: list[str], chosen: li
 # 고른 답을 트리에 적용해 분류 상태를 만듦 (순수 계산)
 # 반환: (상태, research). research 가 참이면 트리로 풀 수 없어 다시 찾아야 함
 # ==============================================================
-def apply_picks(case: ClassificationCase, tree: CandidateTree, picks: dict, can_ask: bool) -> tuple[ClassificationCase, bool]:
+def apply_picks(case: ClassificationCase, tree: CandidateTree, picks: dict,
+                can_ask: bool) -> tuple[ClassificationCase, bool]:
     shown, live, chosen, removed = follow(tree, picks)
     gone: dict = excluded_codes(tree, live, removed)
     items: list[ItemState] = []
@@ -749,7 +789,8 @@ def apply_picks(case: ClassificationCase, tree: CandidateTree, picks: dict, can_
         refused: bool = any(picks.get(row["id"]) == NONE_PICK for row in asked)
         done: bool = "NATIONAL" in state["selected"]
         conditions: list[StageCondition] = [] if done else [
-            {"stage": state["stage"], "text": row["text"], "status": "UNKNOWN" if row in missed else "OPEN", "codes": []}
+            {"stage": state["stage"], "text": row["text"], "status": "UNKNOWN" if row in missed else "OPEN",
+             "codes": []}
             for row in [*pending, *missed]]
         state["conditions"] = conditions
 
@@ -764,8 +805,10 @@ def apply_picks(case: ClassificationCase, tree: CandidateTree, picks: dict, can_
             reason: str = "TURN_LIMIT" if pending else "UNKNOWN_FACT" if missed else "NEED_FACT"
             state |= {"status": "HELD", "hold_reason": reason, "hold_text": HOLD_TEXTS[reason]}
         items.append(state)
-    facts: list[str] = list(dict.fromkeys([*(row["fact"] for row in tree["base"] if row["fact"]), *(option["fact"] for _, option in chosen)]))
-    return case | {"items": items, "facts": facts, "unknowns": [row["text"] for row in shown if picks.get(row["id"]) == UNKNOWN_PICK],
+    facts: list[str] = list(dict.fromkeys([*(row["fact"] for row in tree["base"] if row["fact"]),
+                                           *(option["fact"] for _, option in chosen)]))
+    return case | {"items": items, "facts": facts, "unknowns": [row["text"] for row in shown
+                                                                if picks.get(row["id"]) == UNKNOWN_PICK],
                    "questions": [], "tree": tree | {"picks": picks}}, research
 
 
@@ -794,7 +837,8 @@ def candidate_rows(case: ClassificationCase) -> list[dict]:
 # 중간 차례에 화면에 나가는 모델 생성 글 (출력 안전 검사 대상)
 # ==============================================================
 def screen_text(tree: CandidateTree) -> str:
-    return "\n".join(line for row in tree["questions"] for line in [row["text"], *(option["fact"] for option in row["options"])])
+    return "\n".join(line for row in tree["questions"] for line in [row["text"],
+                                                                    *(option["fact"] for option in row["options"])])
 
 
 # ==============================================================
@@ -822,8 +866,10 @@ def hierarchy(case: ClassificationCase, tree: CandidateTree, selected: dict) -> 
             if row["component"] != item["item_id"]:
                 continue
             codes: list[str] = [code for option in row["options"] for code in option["codes"]]
-            shared: str = next((head for head in (codes[0][:6], codes[0][:4]) if all(code.startswith(head) for code in codes)), "")
-            choices: str = " / ".join(f"{option['fact']} → {', '.join(masked_code(code) for code in option['codes'])}" for option in row["options"])
+            shared: str = next((head for head in (codes[0][:6], codes[0][:4])
+                                if all(code.startswith(head) for code in codes)), "")
+            choices: str = " / ".join(f"{option['fact']} → {', '.join(masked_code(code) for code in option['codes'])}"
+                                      for option in row["options"])
             hints.setdefault(shared, []).append(f"{row['text']} ({choices})")
 
         # ==============================================================
@@ -835,7 +881,7 @@ def hierarchy(case: ClassificationCase, tree: CandidateTree, selected: dict) -> 
             children: list[dict] = []
 
             if target is node:
-                stack: list[dict] = []                                              # 중간 묶음 (번호 순서라 이어져 있음)
+                stack: list[dict] = []  # 중간 묶음 (번호 순서라 이어져 있음)
 
                 for child in below:
                     path: list[str] = child.get("groups") or []
@@ -846,17 +892,21 @@ def hierarchy(case: ClassificationCase, tree: CandidateTree, selected: dict) -> 
                     del stack[depth:]
 
                     for name in path[depth:]:
-                        group: dict = {"key": f"{node['code']}:{len(stack)}:{child['code']}", "label": name, "code": "", "pick": "",
+                        group: dict = {"key": f"{node['code']}:{len(stack)}:{child['code']}", "label": name,
+                                       "code": "", "pick": "",
                                        "hints": [], "children": []}
                         (stack[-1]["children"] if stack else children).append(group)
                         stack.append(group)
                     (stack[-1]["children"] if stack else children).append(view(child))
-            label: str = node["name"] or next((row["name"] for row in mine if row["code"] == node["parent"]), "")   # DB 에 이름이 빈 소호(8605.00 등)는 호 이름
+            # DB 에 이름이 빈 소호(8605.00 등)는 호 이름
+            label: str = node["name"] or next((row["name"] for row in mine if row["code"] == node["parent"]), "")
             return {"key": node["code"], "label": label, "code": masked_code(target["code"]),
-                    "pick": target["code"] if len(target["code"]) > 4 else "", "hints": hints.get(node["code"], []), "children": children}
+                    "pick": target["code"] if len(target["code"]) > 4 else "", "hints": hints.get(node["code"], []),
+                    "children": children}
 
         chosen: str = selected.get(item["item_id"], "")
-        items.append({"id": item["item_id"], "name": item["name"], "selected": chosen, "shown": masked_code(chosen) if chosen else "",
+        items.append({"id": item["item_id"], "name": item["name"], "selected": chosen,
+                      "shown": masked_code(chosen) if chosen else "",
                       "hints": hints.get("", []),
                       "nodes": [view(node) for node in mine if len(node["code"]) == 4]})
     return {"items": items}
@@ -892,7 +942,8 @@ def path_steps(tree: CandidateTree, item_id: str, code: str) -> list[tuple[str, 
 
         if length == 10 and not groups and node["name"] == steps[-1][1]:
             steps.pop()
-        label: str = f"{code[:4]}호" if length == 4 else masked_code(node["code"]) if length == 10 else f"{code[:4]}.{code[4:6]}"
+        label: str = f"{code[:4]}호" if length == 4 else masked_code(
+            node["code"]) if length == 10 else f"{code[:4]}.{code[4:6]}"
         steps += [*(("", name) for name in groups), (label, node["name"])]
     return steps
 
@@ -902,7 +953,7 @@ def path_steps(tree: CandidateTree, item_id: str, code: str) -> list[tuple[str, 
 # ==============================================================
 def outline(tree: CandidateTree, item_id: str) -> str:
     lines: list[str] = []
-    last: dict[str, list[str]] = {}                                                # {상위 번호: 바로 앞 번호의 묶음}
+    last: dict[str, list[str]] = {}                     # {상위 번호: 바로 앞 번호의 묶음}
 
     for node in tree["nodes"]:
 
@@ -911,7 +962,8 @@ def outline(tree: CandidateTree, item_id: str) -> str:
         groups: list[str] = node.get("groups") or []
         base: int = {4: 0, 6: 1, 10: 2}[len(node["code"])]
         previous: list[str] = last.get(node["parent"], [])
-        lines += [f"{'  ' * (base + level)}{name}" for level, name in enumerate(groups) if previous[:level + 1] != groups[:level + 1]]
+        lines += [f"{'  ' * (base + level)}{name}" for level,
+                  name in enumerate(groups) if previous[:level + 1] != groups[:level + 1]]
         lines.append(f"{'  ' * (base + len(groups))}{masked_code(node['code'])}: {node['name']}")
         last[node["parent"]] = groups
     return "\n".join(lines)
@@ -922,7 +974,8 @@ def outline(tree: CandidateTree, item_id: str) -> str:
 # ==============================================================
 def chapter_notes(tree: CandidateTree, item_id: str) -> str:
     chapters: set[str] = {node["code"][:2] for node in tree["nodes"] if node["component"] == item_id}
-    return "\n\n".join(f"[제{int(chapter)}류 주]\n{text}" for chapter, text in (tree.get("notes") or {}).items() if chapter in chapters)
+    return "\n\n".join(f"[제{int(chapter)}류 주]\n{text}" for chapter,
+                       text in (tree.get("notes") or {}).items() if chapter in chapters)
 
 
 # ==============================================================
@@ -943,7 +996,8 @@ def verbatim(quote: str, found: Callable[[str], bool]) -> str:
 
         if not part:
             continue
-        pieces: list[str] = [part] if found(part) else [piece.strip() for piece in re.split(r"[()]", part) if piece.strip()]
+        pieces: list[str] = [part] if found(part) else [piece.strip() for piece in re.split(r"[()]", part)
+                                                        if piece.strip()]
 
         if not all(found(piece) for piece in pieces):
             return ""
@@ -981,14 +1035,18 @@ def checked_review(found: "SelectionReview | None", tree: CandidateTree, selecte
         # ==============================================================
         # 번호 목록 중 트리에 있는 번호만 중복 없이 반환
         # ==============================================================
-        def known(codes: list[str]) -> list[str]:                                       # 트리에 있는 다른 번호만
-            return list(dict.fromkeys(other for other in map(digits, codes) if len(other) > 4 and not compatible(other, code)
+        def known(codes: list[str]) -> list[str]:                                              # 트리에 있는 다른 번호만
+            return list(dict.fromkeys(other for other in map(digits, codes) if len(other) > 4
+                                      and not compatible(other, code)
                                       and any(node["code"] == other for node in mine)))[:2]
 
         others: list[str] = known(row.alternatives) if verdict == "불일치" else []
 
-        if verdict == "맞음" and (closer := [other for other in known(row.closer) if is_closer is None or is_closer(item_id, code, other)]):                          # 조건은 맞아도 더 가까운 번호가 있으면 맞다고 하지 않음
-            names: str = ", ".join(f"{masked_code(other)}({(path_names(tree, item_id, other) or [''])[-1]})" for other in closer)
+        # 조건은 맞아도 더 가까운 번호가 있으면 맞다고 하지 않음
+        if (verdict == "맞음" and (closer := [other for other in known(row.closer) if is_closer is None
+                                            or is_closer(item_id, code, other)])):
+            names: str = ", ".join(f"{masked_code(other)}({(path_names(tree, item_id, other) or [''])[-1]})"
+                                   for other in closer)
             verdict, others = "확인 필요", closer
             reason = f"{reason} 다만 {names}도 이 물품에 맞을 수 있어 함께 비교해야 해요.".strip()
         rows.append({"item_id": item_id, "code": code, "verdict": verdict, "reason": reason,
@@ -1011,7 +1069,8 @@ def apply_selection(case: ClassificationCase, tree: CandidateTree, review: list[
             items.append(item)
             continue
         code: str = row["code"]
-        named: dict[str, str] = {node["code"]: node["name"] for node in tree["nodes"] if node["component"] == item["item_id"]}
+        named: dict[str, str] = {node["code"]: node["name"] for node in tree["nodes"]
+                                 if node["component"] == item["item_id"]}
         chapter: str = code[:2]
         selected: dict = {"CHAPTER": {"code": chapter, "name": CHAPTER_NAMES.get(chapter, ""), "reason": "",
                                       "grounds": [f"관세율표 제{int(chapter)}류"], "facts": []}}
@@ -1022,12 +1081,14 @@ def apply_selection(case: ClassificationCase, tree: CandidateTree, review: list[
             if len(code) >= length:
                 selected[stage] = {"code": code[:length], "name": named.get(code[:length], ""),
                                    "reason": f"사용자가 고른 번호예요(검토: {row['verdict']}). 확정이 아니에요.",
-                                   "grounds": [f"관세율표 {masked_code(code[:length])}"], "facts": [row["fact"]] if row["fact"] else []}
-        done: bool = len(code) == 10 and row["verdict"] == "맞음"                      # '맞음'만 최종 제안. 나머지는 후보로 남김
+                                   "grounds": [f"관세율표 {masked_code(code[:length])}"],
+                                   "facts": [row["fact"]] if row["fact"] else []}
+        done: bool = len(code) == 10 and row["verdict"] == "맞음"                                  # '맞음'만 최종 제안. 나머지는 후보로 남김
         hold: str = "" if done else (f"고른 번호가 물품 설명과 달라요. {row['reason']}" if row["verdict"] == "불일치"
                                      else f"확정이 아니라 후보예요. {row['reason']}" if row["verdict"] == "확인 필요"
                                      else "10자리까지 고르지 않았어요. 고른 번호 아래의 10자리를 확인해 주세요.")
-        items.append(item | {"stage": "NATIONAL", "status": "READY" if done else "HELD", "selected": selected, "excluded": [], "conditions": [],
+        items.append(item | {"stage": "NATIONAL", "status": "READY" if done else "HELD", "selected": selected,
+                             "excluded": [], "conditions": [],
                              "candidates": [{"code": code, "name": named.get(code, ""), "reason": ""}], "options": [],
                              "hold_reason": "" if done else "NEED_FACT" if row["verdict"] == "불일치" else "REVIEW_NEEDED",
                              "hold_text": hold, "proposal": None, "verified": False})
@@ -1043,10 +1104,13 @@ def review_rows(case: ClassificationCase) -> list[dict]:
 
     for found in tree["review"]:
         name: str = next(item["name"] for item in case["items"] if item["item_id"] == found["item_id"])
-        named: dict[str, str] = {node["code"]: node["name"] for node in tree["nodes"] if node["component"] == found["item_id"]}
+        named: dict[str, str] = {node["code"]: node["name"] for node in tree["nodes"]
+                                 if node["component"] == found["item_id"]}
         picked: list[tuple[str, str]] = [(found["code"], f"사용자가 고른 번호 (검토: {found['verdict']}) {found['reason']}")]
-        picked += [(code, "고른 번호와 물품 설명이 달라 함께 비교할 번호" if found["verdict"] == "불일치" else "이 물품에 맞을 수 있어 함께 비교할 번호") for code in found["alternatives"]]
-        rows += [{"component": name, "hs6": code[:6], "name": named.get(code, "") or named.get(code[:6], ""), "basis": "사용자 선택 검토",
+        picked += [(code, "고른 번호와 물품 설명이 달라 함께 비교할 번호" if found["verdict"] == "불일치" else "이 물품에 맞을 수 있어 함께 비교할 번호")
+                   for code in found["alternatives"]]
+        rows += [{"component": name, "hs6": code[:6], "name": named.get(code, "") or named.get(code[:6], ""),
+                  "basis": "사용자 선택 검토",
                   "reason": reason, "quote": found["quote"], "entries": []} for code, reason in picked]
     return list({(row["component"], row["hs6"]): row for row in reversed(rows)}.values())[::-1]
 
@@ -1092,15 +1156,17 @@ def selection_record(case: ClassificationCase) -> list[dict]:
 
             for six in children_of(mine, heading["code"]):
                 below: list[TreeNode] = children_of(mine, six["code"])
-                shown: str = below[0]["code"] if len(below) == 1 else six["code"]     # 10자리가 하나뿐이면 그 번호 한 줄
+                shown: str = below[0]["code"] if len(below) == 1 else six["code"]  # 10자리가 하나뿐이면 그 번호 한 줄
                 chosen: bool = six["code"] == code[:6]
                 rows.append((1, masked_code(shown), " > ".join([*(six.get("groups") or []), six["name"]]), chosen))
 
                 if chosen and len(below) > 1:
-                    rows += [(2, masked_code(node["code"]), " > ".join([*(node.get("groups") or []), node["name"]]), node["code"] == code)
+                    rows += [(2, masked_code(node["code"]), " > ".join([*(node.get("groups") or []), node["name"]]),
+                              node["code"] == code)
                              for node in below]
         record.append({"name": item["name"], "rows": rows,
-                       "others": [(masked_code(node["code"]), node["name"]) for node in mine if len(node["code"]) == 4 and node["code"] != code[:4]]})
+                       "others": [(masked_code(node["code"]), node["name"]) for node in mine if len(node["code"]) == 4
+                                  and node["code"] != code[:4]]})
     return record
 
 
@@ -1133,10 +1199,10 @@ VERDICTS = ("맞음", "확인 필요", "불일치")
 # ==============================================================
 class ItemReview(BaseModel):
     code: str
-    quote: str = ""                                                # 조건과 사실을 먼저 옮긴 뒤 판정하도록 판정을 뒤에 둠
+    quote: str = ""                                        # 조건과 사실을 먼저 옮긴 뒤 판정하도록 판정을 뒤에 둠
     fact_quote: str = ""
     reason: str = ""
-    closer: list[str] = Field(default_factory=list)                # 고른 번호보다 더 구체적으로 맞는 후보
+    closer: list[str] = Field(default_factory=list)        # 고른 번호보다 더 구체적으로 맞는 후보
     verdict: str
     alternatives: list[str] = Field(default_factory=list)
 
@@ -1157,9 +1223,10 @@ def review_content(case: ClassificationCase, tree: CandidateTree, selected: dict
     for item in case["items"]:
 
         if code := selected.get(item["item_id"]):
-            blocks.append(f"### 물품: {item['name']}\n[고른 번호]\n{code}: {' > '.join(path_names(tree, item['item_id'], code))}\n\n"
-                          f"[후보 번호 전체]\n{outline(tree, item['item_id'])[:ASK_CODE_CHARS]}\n\n"
-                          f"{chapter_notes(tree, item['item_id'])[:ASK_NOTE_CHARS]}")
+            blocks.append(
+                f"### 물품: {item['name']}\n[고른 번호]\n{code}: {' > '.join(path_names(tree, item['item_id'], code))}\n\n"
+                f"[후보 번호 전체]\n{outline(tree, item['item_id'])[:ASK_CODE_CHARS]}\n\n"
+                f"{chapter_notes(tree, item['item_id'])[:ASK_NOTE_CHARS]}")
     return "\n\n".join(blocks) + f"\n\n[물품 설명]\n{source}"
 
 
@@ -1174,7 +1241,7 @@ def ask_review(client, content: str) -> SelectionReview | None:
 # 신고서·사전심사 신청서에 옮길 물품 설명: 사용자가 한 말을 항목별로 나누기만 함
 #   모델이 고른 구절은 물품 설명에 글자 그대로 있을 때만 남기고, 빈 항목은 화면에서 '확인 필요'와 질문으로 보여 줌
 # ==============================================================
-DETAIL_FIELDS: dict[str, tuple[str, str]] = {                        # 항목: (제목, 비어 있을 때 물을 것)
+DETAIL_FIELDS: dict[str, tuple[str, str]] = {                                    # 항목: (제목, 비어 있을 때 물을 것)
     "form": ("물품의 구체적인 명칭과 형태", "정확한 상품명·모델명과 생김새(모양, 상태)를 알려 주세요."),
     "material": ("재질·원재료·성분과 배합 비율", "무엇으로 만들었는지, 여러 가지면 재료마다 비율(%)을 알려 주세요."),
     "process": ("제조·가공 방법과 주요 공정", "어떻게 만들었는지(주요 공정과 가공 정도)를 알려 주세요."),
@@ -1253,10 +1320,10 @@ class GoodsDetail(BaseModel):
     use: list[str] = Field(default_factory=list)
     spec: list[str] = Field(default_factory=list)
     sentences: list[GoodsSentence] = Field(default_factory=list)  # 업무용 문장. describe 가 검사함
-    summary: str = ""  # 고른 번호의 조건과 물품을 합친 첫 문장. describe 가 검사함
+    summary: str = ""                                             # 고른 번호의 조건과 물품을 합친 첫 문장. describe 가 검사함
     conflicts: list[GoodsConflict] = Field(default_factory=list)  # 사용자가 말한 사실과 어긋나는 조건
-    covers: list[str] = Field(default_factory=list)  # 첫 문장이 이미 알려 주는 항목
-    asks: list[GoodsAsk] = Field(default_factory=list)  # 이 물품에 맞춘 추가 확인 질문
+    covers: list[str] = Field(default_factory=list)               # 첫 문장이 이미 알려 주는 항목
+    asks: list[GoodsAsk] = Field(default_factory=list)            # 이 물품에 맞춘 추가 확인 질문
 
 
 # ==============================================================
@@ -1271,8 +1338,10 @@ class GoodsDetails(BaseModel):
 # ==============================================================
 def checked_details(found: GoodsDetails | None, item_id: str, source: str) -> dict[str, list[str]]:
     row = next((entry for entry in (found.items if found else []) if entry.item_id.strip() == item_id), None)
-    return {name: list(dict.fromkeys(text for text in (" ".join(line.split()) for line in (getattr(row, name) if row else []))
-                                     if quote_in(text, source) and not NOT_KNOWN.search(text))) for name in DETAIL_FIELDS}
+    return {name: list(dict.fromkeys(text for text in (" ".join(line.split())
+                                                       for line in (getattr(row, name) if row else []))
+                                     if quote_in(text, source) and not NOT_KNOWN.search(text)))
+            for name in DETAIL_FIELDS}
 
 
 # ==============================================================
@@ -1297,9 +1366,11 @@ def asks_said_volume(line: str, source: str) -> bool:
 # 이미 답한 내용을 뺀 추가 확인 질문 목록 (최대 개수 제한)
 # ==============================================================
 def checked_asks(found: "list[GoodsAsk]", source: str = "") -> list[str]:
-    rows: list[tuple[str, str]] = [(" ".join(line.topic.split()).strip(" :"), " ".join(line.question.split())) for line in found]
+    rows: list[tuple[str, str]] = [(" ".join(line.topic.split()).strip(" :"), " ".join(line.question.split()))
+                                   for line in found]
     kept: list[str] = [f"{topic}: {question}" for topic, question in rows
-                       if topic and len(topic) <= 20 and 5 <= len(question) <= ASK_CHARS and question.endswith(("?", "요", "요."))
+                       if topic and len(topic) <= 20 and 5 <= len(question) <= ASK_CHARS
+                       and question.endswith(("?", "요", "요."))
                        and not LEGAL.search(question) and not asks_other_fta(question)
                        and not asks_said_volume(f"{topic}: {question}", source)]
     return list(dict.fromkeys(kept))[:MAX_ASKS]
@@ -1319,13 +1390,18 @@ def chosen_conditions(tree: CandidateTree, item_id: str, code: str) -> list[dict
 def path_conflicts(tree: CandidateTree, row: dict, source: str, found: list) -> list[dict]:
     levels: list[Level] = build_levels(tree, row["item_id"], row["code"])
     apply_answers(tree, row["item_id"], row["code"], levels)
-    rows: list[dict] = [{"condition": level.name, "fact": " ".join(level.conflicts)} for level in levels if level.conflicts]
-    said: list[tuple[str, str]] = [(row["quote"].split(" … ")[-1], row["fact"])] if row["verdict"] == "불일치" and row.get("quote") and row.get("fact") else []
-    said += [(line.condition, line.fact) for line in found if quote_in(line.fact, source) and not quote_in(line.fact, line.condition)]
+    rows: list[dict] = [{"condition": level.name, "fact": " ".join(level.conflicts)} for level in levels
+                        if level.conflicts]
+    said: list[tuple[str, str]] = ([(row["quote"].split(" … ")[-1], row["fact"])] if row["verdict"] == "불일치"
+                                   and row.get("quote") and row.get("fact") else [])
+    said += [(line.condition, line.fact) for line in found if quote_in(line.fact, source)
+             and not quote_in(line.fact, line.condition)]
 
     for condition, fact in said:
         rows += [{"condition": level.name, "fact": fact} for level in levels
-                 if any(quote_in(condition, name) or quote_in(name, condition) for name in (level.name, either(level.name))) and all(kept["condition"] != level.name for kept in rows)]
+                 if any(quote_in(condition, name) or quote_in(name, condition)
+                        for name in (level.name, either(level.name)))
+                 and all(kept["condition"] != level.name for kept in rows)]
     return rows
 
 
@@ -1337,12 +1413,14 @@ def description_reference(case: ClassificationCase, selected: dict, evidence: li
     blocks: list[str] = []
 
     for item_id, code in selected.items():
-        blocks.append(f"[고른 번호의 조건] {item_id}: {' > '.join(row['text'] for row in chosen_conditions(case['tree'], item_id, code) if row['label'] != '류')}")
+        blocks.append(
+            f"[고른 번호의 조건] {item_id}: {' > '.join(row['text'] for row in chosen_conditions(case['tree'], item_id, code) if row['label'] != '류')}")
 
         if items := standard_items(code):
             blocks.append(f"[관세청 표준품명] {item_id}: {', '.join(item['name'] for item in items[:12])}")
             blocks += [f"[관세청 표준 규격 항목] {item_id}: {', '.join(names)}"] if (names := spec_names(items)) else []
-        similar: list[str] = [" ".join(str(doc["decision"].get("item_name") or "").split())[:80] for doc in evidence or []
+        similar: list[str] = [" ".join(str(doc["decision"].get("item_name") or "").split())[:80] for doc in evidence
+                              or []
                               if doc.get("kind") == "case" and code[:6] in (doc["decision"].get("decided_hs6") or [])
                               and doc["decision"].get("status") != "삭제"][:3]
         blocks += [f"[비슷한 결정의 물품명] {item_id}: {' / '.join(similar)}"] if similar else []
@@ -1355,22 +1433,29 @@ def description_reference(case: ClassificationCase, selected: dict, evidence: li
 def with_details(client, case: ClassificationCase, source: str, review: list[dict], reference: str = "") -> list[dict]:
     names: dict[str, str] = {item["item_id"]: item["name"] for item in case["items"]}
     goods: str = "\n".join(f"{row['item_id']}: {names[row['item_id']]}" for row in review)
-    found: GoodsDetails | None = ask_structured(client, GoodsDetails, DETAIL_PROMPT, f"[물품]\n{goods}\n\n{reference}\n\n[물품 설명]\n{source}")
+    found: GoodsDetails | None = ask_structured(client, GoodsDetails, DETAIL_PROMPT,
+                                                f"[물품]\n{goods}\n\n{reference}\n\n[물품 설명]\n{source}")
     rows: list[dict] = []
 
     for row in review:
         details: dict[str, list[str]] = checked_details(found, row["item_id"], source)
-        mine = next((entry for entry in (found.items if found else []) if entry.item_id.strip() == row["item_id"]), None)
+        mine = next((entry for entry in (found.items if found else []) if entry.item_id.strip() == row["item_id"]),
+                    None)
         written: list[tuple[str, str]] = [(line.field.strip(), line.text) for line in (mine.sentences if mine else [])]
         conflicts: list[dict] = path_conflicts(case["tree"], row, source, mine.conflicts if mine else [])
         conditions: list[dict] = [line for line in chosen_conditions(case["tree"], row["item_id"], row["code"])
                                   if all(line["name"] != conflict["condition"] for conflict in conflicts)]
 
-        if row["verdict"] == "불일치" and not conflicts:  # 어느 조건이 어긋나는지 모르면 고른 조건을 쓰지 않음
+        if row["verdict"] == "불일치" and not conflicts:                                             # 어느 조건이 어긋나는지 모르면 고른 조건을 쓰지 않음
             conditions = []
-        described: list[dict] = describe(written, details, names[row["item_id"]], source, conditions, mine.summary if mine else "")
-        covers: list[str] = [name for name in (mine.covers if mine else []) if name in DETAIL_FIELDS and described and described[0]["by"] == "class"]
-        rows.append(row | {"details": details, "description": described, "conditions": conditions, "conflicts": conflicts, "covers": covers, "asks": checked_asks(mine.asks if mine else [], source), "left_out": left_out(described, source) if len(review) == 1 else []})
+        described: list[dict] = describe(written, details, names[row["item_id"]], source, conditions,
+                                         mine.summary if mine else "")
+        covers: list[str] = [name for name in (mine.covers if mine else []) if name in DETAIL_FIELDS and described
+                             and described[0]["by"] == "class"]
+        rows.append(row | {"details": details, "description": described, "conditions": conditions,
+                           "conflicts": conflicts, "covers": covers,
+                           "asks": checked_asks(mine.asks if mine else [], source),
+                           "left_out": left_out(described, source) if len(review) == 1 else []})
     return rows
 
 
@@ -1405,7 +1490,8 @@ def closer_checker(client, tree: CandidateTree, source: str, general: str = "") 
     # LLM 에 두 후보를 비교시켜 다른 번호가 더 맞는지 판정
     # ==============================================================
     def is_closer(item_id: str, code: str, other: str) -> bool:
-        found: PairChoice | None = ask_structured(client, PairChoice, PAIR_PROMPT, pair_content(tree, item_id, code, other, source, general))
+        found: PairChoice | None = ask_structured(client, PairChoice, PAIR_PROMPT,
+                                                  pair_content(tree, item_id, code, other, source, general))
         return prefers_other(found, other)
 
     return is_closer
@@ -1415,10 +1501,12 @@ def closer_checker(client, tree: CandidateTree, source: str, general: str = "") 
 # 두 번호 비교에 넘길 글: 두 번호의 품명 경로, 두 류의 주(부의 주 포함), 해석에 관한 통칙, 물품 설명
 # ==============================================================
 def pair_content(tree: CandidateTree, item_id: str, code: str, other: str, source: str, general: str = "") -> str:
-    lines: list[str] = [f"{number}: {' > '.join(path_names(tree, item_id, number))}" for number in sorted((code, other))]
+    lines: list[str] = [f"{number}: {' > '.join(path_names(tree, item_id, number))}"
+                        for number in sorted((code, other))]
     notes: list[str] = [f"[제{int(chapter)}류 주]\n{text[:ASK_NOTE_CHARS]}" for chapter in sorted({code[:2], other[:2]})
                         if (text := (tree.get("notes") or {}).get(chapter))]
-    blocks: list[str] = ["[두 번호]\n" + "\n".join(lines), *notes, f"[해석에 관한 통칙]\n{general}" if general else "", f"[물품 설명]\n{source}"]
+    blocks: list[str] = ["[두 번호]\n" + "\n".join(lines), *notes, f"[해석에 관한 통칙]\n{general}" if general else "",
+                         f"[물품 설명]\n{source}"]
     return "\n\n".join(block for block in blocks if block)
 
 
@@ -1446,8 +1534,9 @@ def branch_context(case: ClassificationCase, tree: CandidateTree, selected: dict
     mine: str = f"{masked_code(code)} ({' > '.join(path_names(tree, item['item_id'], code))})" if code else "아직 고르지 않음"
     told: list[str] = ((case.get("carry") or {}).get("path") or {}).get("answered_facts") or []
     facts: str = "\n[사용자가 알려 준 사실]\n" + "\n".join(f"- {fact}" for fact in told) + "\n" if told else ""
-    return (f"물품: {item['name']}\n{facts}내가 고른 번호: {mine}\n\n[후보 번호 전체]\n{outline(tree, item['item_id'])[:ASK_CODE_CHARS]}\n\n"
-            + chapter_notes(tree, item["item_id"])[:ASK_NOTE_CHARS])
+    return (
+        f"물품: {item['name']}\n{facts}내가 고른 번호: {mine}\n\n[후보 번호 전체]\n{outline(tree, item['item_id'])[:ASK_CODE_CHARS]}\n\n"
+        + chapter_notes(tree, item["item_id"])[:ASK_NOTE_CHARS])
 
 
 # ==============================================================
@@ -1458,7 +1547,8 @@ def guard_text(case: ClassificationCase, tree: CandidateTree, selected: dict, ke
     item: ItemState = next(item for item in case["items"] if item["item_id"] == key[5:])
     code: str = selected.get(item["item_id"], "")
     mine: str = f"{masked_code(code)} {' > '.join(path_names(tree, item['item_id'], code))}" if code else "아직 고르지 않음"
-    others: str = " / ".join(f"{node['code']} {node['name']}" for node in tree["nodes"] if node["component"] == item["item_id"] and len(node["code"]) == 4)
+    others: str = " / ".join(f"{node['code']} {node['name']}" for node in tree["nodes"]
+                             if node["component"] == item["item_id"] and len(node["code"]) == 4)
     return f"[상담 중인 물품]\n{item['name']}\n고른 번호: {mine}\n비교 중인 후보: {others}\n\n[이번 질문]\n{question}"
 
 
@@ -1476,10 +1566,11 @@ HISTORY_CHARS = 700
 def with_history(context: str, history: list[dict]) -> str:
     if not history:
         return context
-    told: str = "".join(f"\n- {fact}" for fact in told_facts(history))                 # 앞 대화가 길어져 잘려도 사실은 남김
+    told: str = "".join(f"\n- {fact}" for fact in told_facts(history))         # 앞 대화가 길어져 잘려도 사실은 남김
     known: str = f"\n\n[사용자가 상담에서 알려 준 사실]{told}" if told else ""
     return context + known + "\n\n[앞 대화]\n" + "\n".join(
-        f"사용자: {row['question']}\n상담원: {row['answer'][:HISTORY_CHARS]}" + (f"\n상담원이 되물은 것: {row['next']['text']}" if row.get("next") else "")
+        f"사용자: {row['question']}\n상담원: {row['answer'][:HISTORY_CHARS]}"
+        + (f"\n상담원이 되물은 것: {row['next']['text']}" if row.get("next") else "")
         for row in history[-HISTORY_TURNS:])
 
 
@@ -1525,7 +1616,7 @@ class BranchReply(TypedDict):
     answer: str
     outside: bool
     next: dict | None
-    facts: list[str]  # 이번 말에서 사용자가 알려 준 물품 사실 (글자 그대로)
+    facts: list[str]           # 이번 말에서 사용자가 알려 준 물품 사실 (글자 그대로)
 
 
 DONT_KNOW = "잘 모르겠어요"
@@ -1543,12 +1634,15 @@ def plain_reply(text: str) -> BranchReply:
 # ==============================================================
 def branch_reply(found: BranchAnswer, history: list[dict], question: str = "") -> BranchReply:
     text: str = found.next_question.strip()
-    options: list[str] = [option for option in dict.fromkeys(option.strip() for option in found.next_options) if option and "모르" not in option][:4]
+    options: list[str] = [option for option in dict.fromkeys(option.strip() for option in found.next_options) if option
+                          and "모르" not in option][:4]
     asked: set[str] = {re.sub(r"\W", "", row["next"]["text"]) for row in history if row.get("next")}
-    usable: bool = bool(text) and len(options) > 1 and re.sub(r"\W", "", text) not in asked and not re.search(r"\d{4}", " ".join([text, *options]))
+    usable: bool = (bool(text) and len(options) > 1 and re.sub(r"\W", "", text) not in asked
+                    and not re.search(r"\d{4}", " ".join([text, *options])))
     return {"answer": found.answer, "outside": found.outside,
             "next": {"text": text, "options": options, "where": found.next_where.strip()} if usable else None,
-            "facts": [fact for fact in dict.fromkeys(" ".join(line.split()) for line in found.facts) if fact and quote_in(fact, question) and not NOT_KNOWN.search(fact) and not fact.endswith("?")]}
+            "facts": [fact for fact in dict.fromkeys(" ".join(line.split()) for line in found.facts) if fact
+                      and quote_in(fact, question) and not NOT_KNOWN.search(fact) and not fact.endswith("?")]}
 
 
 # ==============================================================
@@ -1568,7 +1662,7 @@ def told_facts(history: list[dict]) -> list[str]:
     for before, row in zip([{}, *history], history):
         said: str = row["question"].strip()
         if before.get("next") and "모르" not in said and not said.endswith("?"):
-            facts.append(f"({before['next']['text']}) {said}")                          # 상담원이 물은 것은 괄호로. 사용자가 한 질문으로 읽히지 않게
+            facts.append(f"({before['next']['text']}) {said}")                       # 상담원이 물은 것은 괄호로. 사용자가 한 질문으로 읽히지 않게
         else:
             facts += [fact for fact in row.get("facts") or [] if fact not in facts]
     return facts
