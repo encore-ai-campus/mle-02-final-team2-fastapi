@@ -22,7 +22,8 @@ from openai import OpenAI              # 구조화 모델 호출에 쓰는 Clien
 from pydantic import BaseModel, Field  # 모델 응답 스키마
 
 # 규정 단계 상한
-from ..config import RULE_HEADING_LIMIT, RULE_MAX_CHAPTERS, RULE_MAX_FACTS, RULE_MAX_QUESTIONS, RULE_NOTE_LIMIT
+from final_team2_fastapi.trade.core.config import (RULE_HEADING_LIMIT, RULE_MAX_CHAPTERS, RULE_MAX_FACTS,
+                                                   RULE_MAX_QUESTIONS, RULE_NOTE_LIMIT)
 # 류 이름·부 소속 고정표
 from final_team2_fastapi.trade.core.model.hs_chapter_model import (CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter,
                                                                    section_of)

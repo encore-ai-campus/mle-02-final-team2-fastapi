@@ -32,10 +32,11 @@ from final_team2_fastapi.trade.core.model.evidence_model import (CaseDocument, N
 from final_team2_fastapi.trade.core.model.search_model import ChunkRow, HsHeadingRow              # 청크·HS 품명 행 자료형
 from final_team2_fastapi.trade.core.model.tariff_model import RateSqlRow, TariffRateRow           # 관세율 행 자료형
 from ..tracing import note_span, traced                                                           # 그래프 탐색 조회를 Langfuse 관측에 연결
-from ..performance import add_cypher                                                              # 요청별 Cypher 호출 횟수·시간 누적
+from final_team2_fastapi.trade.core.performance import add_cypher                                 # 요청별 Cypher 호출 횟수·시간 누적
 # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
-from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, RRF_C,
-                      NEO4J_TIMEOUT, cypher_log_path)
+from ..config import NEO4J_KEYS, NEO4J_TIMEOUT
+from final_team2_fastapi.trade.core.config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS,
+                                                   MAX_TARIFF_LINES, RRF_C, cypher_log_path)
 from ..service.data_usage_service import mark_fallback
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, GRAPH_PATH, HS_CODE, RAG_PATH, RULE_DOC,
                                           SQL_PATH, STANDARD_ITEM,

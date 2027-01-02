@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
-from ..config import RULE_MAX_FOLLOWUPS, RULE_MAX_QUESTIONS
+from final_team2_fastapi.trade.core.config import RULE_MAX_FOLLOWUPS, RULE_MAX_QUESTIONS
 from final_team2_fastapi.trade.core.model.classification_state_model import (STAGE_DIGITS, STAGE_LABELS,
                                                                              ClassificationCase, EvidenceCode,
                                                                              ItemState, StageCandidate,

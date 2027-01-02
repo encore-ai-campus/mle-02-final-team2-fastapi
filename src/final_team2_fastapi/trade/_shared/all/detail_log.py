@@ -39,8 +39,8 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import LLMResult
 
-from .config import PROJECT_ROOT, error_log_path, log_day_dir
-from .performance import append_line, call_purpose, current_record
+from final_team2_fastapi.trade.core.config import PROJECT_ROOT, error_log_path, log_day_dir
+from final_team2_fastapi.trade.core.performance import append_line, call_purpose, current_record
 
 logger = logging.getLogger(__name__)
 

@@ -10,6 +10,8 @@ from final_team2_fastapi.trade.core.model.evidence_model import (CaseDocument, E
 from final_team2_fastapi.trade.core.model.search_model import ChunkHitView, HsCandidate         # 검색 청크·HS 후보 자료형
 from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers, RulePath             # 규정 단계 결과와 사용자 답
 from final_team2_fastapi.trade.core.model.classification_state_model import ClassificationCase
+# 공용 자료형
+from final_team2_fastapi.trade.core.model.state_model import DataRestriction, GuardResult, QuestionReference
 
 
 # ==============================================================
@@ -33,33 +35,6 @@ class SearchPlan(TypedDict):
     concept: bool                       # 특정 물품이 아니라 분류 원칙·개념을 묻는가
     targets: list[str]                  # 비교 질문의 비교 대상 이름
     direct_tariff: NotRequired[bool]    # 코드로 한국 수입 관세율만 물어 정형 답변(L2)을 시도할 수 있는가
-
-
-# ==============================================================
-# 질문이 어느 시점의 세율을 묻는지 코드가 정한 기준일 정보
-# ==============================================================
-class QuestionReference(TypedDict):
-
-    # ==============================================================
-    # 멤버 변수 (딕셔너리 키)
-    # ==============================================================
-    mode: Literal["AS_OF", "CURRENT", "GENERAL"]  # 날짜 지정 / 현재 적용 여부 / 그 밖의 세율 질문
-    requested_date: str | None                    # 사용자가 요청한 기준일(YYYYMMDD). 없으면 None
-    evaluated_date: NotRequired[str]              # 유효기간을 평가할 날짜. Planner 가 요청일 또는 당일로 채운다
-
-
-# ==============================================================
-# 관세율·자료를 쓰지 못한 이유 한 건
-# 자료가 없는 것과 정책으로 사용하지 않는 것을 구분한다.
-# ==============================================================
-class DataRestriction(TypedDict):
-
-    # ==============================================================
-    # 멤버 변수 (딕셔너리 키)
-    # ==============================================================
-    territory: str | None  # 제한된 관세 영역 코드. 영역과 무관한 자료 제한이면 None
-    reason: str            # 제한 사유 코드
-    message: str           # 화면과 답변에 알리는 안내 문장
 
 
 # ==============================================================
@@ -126,21 +101,6 @@ class SearchReuse(TypedDict):
     plan: dict          # 검색할 때의 계획 값 중 검색 결과를 바꾸는 것
     retrieval: dict     # Retrieval Agent 결과 (evidence·code_names·chunk_hits·target_candidates)
     graph: dict | None  # 그래프 탐색 결과 자리 (이 패키지는 그래프 탐색이 없어 항상 None)
-
-
-# ==============================================================
-# Guardrails 검사 결과
-# 통과하면 빈 딕셔너리이고, 차단·보류이면 아래 키를 가진다.
-# ==============================================================
-class GuardResult(TypedDict, total=False):
-
-    # ==============================================================
-    # 멤버 변수 (딕셔너리 키)
-    # ==============================================================
-    status: str           # BLOCKED 또는 WITHHELD
-    blocked_reason: str   # 차단 사유 코드
-    withheld_reason: str  # 보류 사유 코드
-    answer: str           # 사용자에게 보여 줄 안내 문장
 
 
 # ==============================================================

@@ -20,7 +20,7 @@ from final_team2_fastapi.trade.common.query_logger import QueryLogger  # 쿼리 
 
 from final_team2_fastapi.trade.core import mlflow_trace           # MLflow 에도 같은 구간을 기록 (따로 켜고 끔)
 from .detail_log import begin as detail_begin, end as detail_end  # 상세 로그의 실행 경계 기록
-from .config import PROJECT_ROOT                                  # .env 위치 계산
+from final_team2_fastapi.trade.core.config import PROJECT_ROOT    # .env 위치 계산
 
 logger = logging.getLogger(__name__)    # 추적 설정 문제를 알리는 로거
 TracedResult = TypeVar("TracedResult")  # 추적 대상 함수의 반환 타입(decorator 가 바꾸지 않는다)

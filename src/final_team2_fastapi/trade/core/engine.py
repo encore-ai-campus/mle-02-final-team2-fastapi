@@ -21,6 +21,7 @@ Function = TypeVar("Function", bound=Callable)  # 감싸는 함수의 형
 class Engine:
     name: str             # 엔진 이름 (로그 폴더, 캐시 키)
     repository: Callable  # 이 엔진의 TradeRepository 클래스
+    database: str         # oracle 또는 neo4j (재실행 로그 종류)
 
     # ==============================================================
     # 블록 안의 실행을 이 엔진으로 표시
