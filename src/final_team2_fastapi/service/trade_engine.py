@@ -26,6 +26,13 @@ def engine_name() -> str:
 
 
 # ==============================================================
+# 설정한 엔진의 구분 값
+# ==============================================================
+def _engine():
+    return importlib.import_module(f"final_team2_fastapi.trade.engines.{engine_name()}.engine").ENGINE
+
+
+# ==============================================================
 # 설정한 엔진의 controller 모듈과 이름 반환
 # ==============================================================
 def _controller():
@@ -41,7 +48,8 @@ def _controller():
 def warm_up() -> None:
     controller, _ = _controller()       # 사용할 controller
     if hasattr(controller, "warm_up"):  # 준비 함수가 있는 엔진만
-        controller.warm_up()
+        with _engine().use():
+            controller.warm_up()
 
 
 # ==============================================================
@@ -51,7 +59,8 @@ def sources() -> list[dict]:
     """근거 자료의 출처와 이용 조건. DB 만 읽고 LLM·임베딩은 부르지 않는다."""
     # 엔진의 저장소 모듈
     module = importlib.import_module(f"final_team2_fastapi.trade.engines.{engine_name()}.repository.trade_repository")
-    return [{"key": key, **info} for key, info in module.TradeRepository().sources.items()]  # {key, title, provider, ...} 목록
+    with _engine().use():
+        return [{"key": key, **info} for key, info in module.TradeRepository().sources.items()]  # {key, title, provider, ...} 목록
 
 
 # ==============================================================
@@ -99,7 +108,8 @@ def ask(question: str, llm: str, previous: dict | None, facts: list[str], progre
         question = previous["question"]                                                           # 검색은 처음 질문으로 유지
         if "reuse" in inspect.signature(answer).parameters:                                       # 검색 재사용을 지원하는 엔진만
             options["reuse"] = previous.get("search_reuse")                                       # 앞 검색 결과 전달
-    result = answer(question, **options)                                                          # 엔진 실행
+    with _engine().use():
+        result = answer(question, **options)                                                      # 엔진 실행
     return dict(result) | {"question": question}                                                  # 결과에 질문을 함께 보관
 
 
@@ -113,7 +123,8 @@ def _tree(case: dict) -> dict | None:
     base = f"final_team2_fastapi.trade.engines.{engine_name()}"                                # 설정한 엔진의 모듈 경로
     builder = importlib.import_module(f"{base}.service.trade_candidate_tree_service")          # 화면용 트리 생성
     chapters = importlib.import_module(f"{base}.model.hs_chapter_model").CHAPTER_NAMES         # {류 2자리: 류 이름}
-    view = builder.hierarchy(case, {"questions": []} | tree, tree.get("selected") or {})       # 물품별 호 아래 계층
+    with _engine().use():
+        view = builder.hierarchy(case, {"questions": []} | tree, tree.get("selected") or {})   # 물품별 호 아래 계층
     for item in view["items"]:                                                                 # 호를 류 아래로 묶음
         grouped: dict[str, dict] = {}                                                          # 류 번호 -> 류 노드 (호 순서 유지)
         for node in item["nodes"]:

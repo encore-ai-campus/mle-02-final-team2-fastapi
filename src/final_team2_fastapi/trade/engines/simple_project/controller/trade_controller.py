@@ -22,6 +22,7 @@ from functools import lru_cache       # 프로세스에서 한 번 만든 자원
 from final_team2_fastapi.trade.common.query_log_config import load_project_environment, log_request, logged_request
 
 from ..config import LOG_MODULE, LOG_PROJECT                               # 요청 로그 구분명(날짜별 로그 파일 경로는 performance.py 가 준비)
+from ..engine import ENGINE
 from ..llm_provider import answer_llm
 # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
 from ..tracing import (OpenAI, describe_request, note_result, note_span, record_text, request_trace, trace_branch,
@@ -147,6 +148,7 @@ def warm_up() -> None:
     # ==============================================================
     # 검색 색인과 연결을 미리 준비
     # ==============================================================
+    @ENGINE.bound
     def prepare() -> None:
         record = start_performance(new_work_id("warm_up"), "warm_up")
         failure: BaseException | None = None
@@ -237,6 +239,7 @@ class TradeController:
     # reuse 는 같은 상담에서 이어서 답할 때 앞 결과의 search_reuse, progress 는 진행 단계를 받을 화면 함수다(둘 다 없어도 된다).
     # endregion
     # ==============================================================
+    @ENGINE.bound
     def answer(self, question: str, *, search_only: bool = False, technique: str | None = None,
                choices: ChoiceAnswers | None = None, reuse: SearchReuse | None = None,
                progress: Callable[[str], None] | None = None) -> TradeResult:
@@ -425,6 +428,7 @@ def branch_guard() -> TradeGuardService:
 # ==============================================================
 # 후보 트리에서 이어 묻는 질문에 답함 (안전 검사 포함)
 # ==============================================================
+@ENGINE.bound
 @trace_branch
 def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "",
                          history: list[dict] | None = None) -> BranchReply:
@@ -475,6 +479,7 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
 # CLI·Streamlit·평가의 단일 질문 진입점
 # 데코레이터는 아래부터 적용된다. 호출은 바깥쪽 요청 로그 래퍼에서 시작해 안쪽 Trace 래퍼로 들어간다.
 # ==============================================================
+@ENGINE.bound
 @logged_request(LOG_PROJECT, LOG_MODULE, TradeController.MODE)
 @trace_request
 def answer_trade_question(question: str, *, search_only: bool = False, technique: str | None = None,
