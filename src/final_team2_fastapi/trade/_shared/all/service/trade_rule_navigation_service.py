@@ -24,14 +24,18 @@ from pydantic import BaseModel, Field  # 모델 응답 스키마
 # 규정 단계 상한
 from ..config import RULE_HEADING_LIMIT, RULE_MAX_CHAPTERS, RULE_MAX_FACTS, RULE_MAX_QUESTIONS, RULE_NOTE_LIMIT
 # 류 이름·부 소속 고정표
-from ..model.hs_chapter_model import CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter, section_of
-from ..model.rule_model import (WHOLE_NAME, asks_legal_judgment, drop_accessories, question_options, ChoiceAnswers,
-                                RuleChapter, RuleHeading, RulePath,
-                                SplitQuestion, UnknownFact, WholeJudgment)  # 규정 단계 자료형
-from ..model.search_model import ChunkRow, HsHeadingRow                     # 검색 대상의 청크·품명 행
+from final_team2_fastapi.trade.core.model.hs_chapter_model import (CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter,
+                                                                   section_of)
+# 규정 단계 자료형
+from final_team2_fastapi.trade.core.model.rule_model import (WHOLE_NAME, asks_legal_judgment, drop_accessories,
+                                                             question_options, ChoiceAnswers,
+                                                             RuleChapter, RuleHeading, RulePath,
+                                                             SplitQuestion, UnknownFact, WholeJudgment)
+from final_team2_fastapi.trade.core.model.search_model import ChunkRow, HsHeadingRow              # 검색 대상의 청크·품명 행
 from .trade_classification_service import RULE_UNIT, classify_kind
-from .trade_classification_lock_service import locked_resume, shared_codes  # 앞에서 선정한 번호 잠금
-from .question_analysis_service import QuestionAnalysis, ask_structured     # 질문 분석 결과와 구조화 모델 호출
+# 앞에서 선정한 번호 잠금
+from final_team2_fastapi.trade.core.service.trade_classification_lock_service import locked_resume, shared_codes
+from .question_analysis_service import QuestionAnalysis, ask_structured                           # 질문 분석 결과와 구조화 모델 호출
 
 logger = logging.getLogger(__name__)  # 규정 단계 진행과 대체 경로 로그
 

@@ -11,7 +11,8 @@ JSON 으로 바꿀 수 있는 값만 써서 화면과 평가 도구가 같은 �
 
 from typing import Literal, NotRequired, TypedDict  # TypedDict 선언과 고정 문자열
 
-from .rule_model import AnsweredQuestion, RulePath, SplitQuestion  # 규정 단계 경로, 물품 사실 질문, 질문·답 한 건
+# 규정 단계 경로, 물품 사실 질문, 질문·답 한 건
+from final_team2_fastapi.trade.core.model.rule_model import AnsweredQuestion, RulePath, SplitQuestion
 
 Stage = Literal["ITEM", "CHAPTER", "NOTE", "HEADING", "SUBHEADING", "NATIONAL", "DONE"]
 Status = Literal["ASKING", "HELD", "READY", "DONE"]                                      # 질문 중 / 판단 보류 / 조건을 모두 확인했고 검증 전 / 최종 제안

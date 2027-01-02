@@ -26,7 +26,7 @@ from final_team2_fastapi.trade.common.query_log_config import (CYPHER_FILE_LOGGE
                                                                attach_cypher_file_handler, format_request_start,
                                                                format_request_summary)
 
-from . import mlflow_trace  # 잰 시간을 MLflow 에도 기록 (꺼져 있으면 아무 일도 안 함)
+from final_team2_fastapi.trade.core import mlflow_trace  # 잰 시간을 MLflow 에도 기록 (꺼져 있으면 아무 일도 안 함)
 from .config import LOG_MODULE, cypher_log_path, error_log_path, log_day_dir, performance_log_path
 
 logger = logging.getLogger(__name__)

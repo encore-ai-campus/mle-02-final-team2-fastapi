@@ -13,11 +13,11 @@ import time     # 재시도 대기
 
 from openai import APIStatusError, OpenAI  # OpenAI 호환 client 와 상태 코드 오류
 
-from final_team2_fastapi.service.api_error import ApiError  # 코드가 있는 오류
-from final_team2_fastapi.trade.common import embedding      # 임베딩 설정
-from final_team2_fastapi.trade.common import openai_usage   # 사용량 집계
+from final_team2_fastapi.service.api_error import ApiError                             # 코드가 있는 오류
+from final_team2_fastapi.trade.common import embedding                                 # 임베딩 설정
+from final_team2_fastapi.trade.common import openai_usage                              # 사용량 집계
 # 자체 GPU 서버 접속 설정
-from final_team2_fastapi.trade.engines.simple_project_graph.llm_provider import LOCAL, OPENAI, local_settings
+from final_team2_fastapi.trade.core.llm_provider import LOCAL, OPENAI, local_settings
 
 logger = logging.getLogger(__name__)  # 모듈 로거
 

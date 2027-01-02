@@ -35,13 +35,17 @@ from .question_analysis_service import QuestionAnalysis, ask_structured         
 from .trade_classification_service import judge                                                    # 질문에 적힌 사실로 정한 판단 유형과 근거 통칙
 from .trade_classification_stage_service import STEP_RULE, FactQuestion, SixStep, fact_questions   # 번호를 가르는 질문 규칙과 소호 고르기 결과
 from .trade_rule_navigation_service import fact_source, rule_path_text                             # 물품 사실 원문, 후보 선택 입력에 붙일 규정 단계 문단
-from ..model.hs_chapter_model import section_of
-from ..model.rule_model import WHOLE_NAME, ChoiceAnswers, drop_accessories, is_whole, RulePath     # 규정 단계 결과(류·호 경로)와 사용자 답
+from final_team2_fastapi.trade.core.model.hs_chapter_model import section_of
+# 규정 단계 결과(류·호 경로)와 사용자 답
+from final_team2_fastapi.trade.core.model.rule_model import (WHOLE_NAME, ChoiceAnswers, drop_accessories, is_whole,
+                                                             RulePath)
 from ..model.agent_state_model import DataRestriction, TradeState                                  # Agent State 와 데이터 사용 제한 자료형
-from ..model.evidence_model import CaseDocument, RuleDocument, TariffDocument                      # 근거 문서 자료형
+# 근거 문서 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import CaseDocument, RuleDocument, TariffDocument
 # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
-from ..model.search_model import ChunkHit, ChunkHitView, ChunkRow, HsCandidate as HsCandidateRow, HsHeadingRow
-from ..model.tariff_model import TariffRateRow                                                     # 관세율 SQL 조회 행 자료형
+from final_team2_fastapi.trade.core.model.search_model import (ChunkHit, ChunkHitView, ChunkRow,
+                                                               HsCandidate as HsCandidateRow, HsHeadingRow)
+from final_team2_fastapi.trade.core.model.tariff_model import TariffRateRow                        # 관세율 SQL 조회 행 자료형
 from ..repository.trade_repository import today_text                                               # 품명 판본과 관세율 기준일을 정할 오늘 날짜 문자열
 from ..repository.trade_repository import TradeRepository                                          # 검색 서비스가 호출하는 Repository 타입
 

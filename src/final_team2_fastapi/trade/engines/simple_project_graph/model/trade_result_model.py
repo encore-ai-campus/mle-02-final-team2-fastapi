@@ -3,12 +3,12 @@
 from typing import NotRequired, TypedDict  # TypedDict 선언과 선택 키
 
 from .agent_state_model import (AgentLogEntry, DataRestriction, LlmUsage, QuestionReference, SearchPlan, SearchReuse,
-                                VerificationReport)         # Agent 공유 자료형
-from .evidence_model import EvidenceDocument, CaseDocument  # 근거 문서 자료형
-from .search_model import ChunkHitView, HsCandidate         # 검색 청크·HS 후보 자료형
-from .rule_model import ChoiceAnswers, RulePath             # 규정 단계 결과와 사용자 답
-from .classification_state_model import ClassificationCase
-from .graph_model import GraphTrace                         # 그래프 탐색 결과 자료형
+                                VerificationReport)                                             # Agent 공유 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import EvidenceDocument, CaseDocument  # 근거 문서 자료형
+from final_team2_fastapi.trade.core.model.search_model import ChunkHitView, HsCandidate         # 검색 청크·HS 후보 자료형
+from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers, RulePath             # 규정 단계 결과와 사용자 답
+from final_team2_fastapi.trade.core.model.classification_state_model import ClassificationCase
+from .graph_model import GraphTrace                                                             # 그래프 탐색 결과 자료형
 
 
 # ==============================================================

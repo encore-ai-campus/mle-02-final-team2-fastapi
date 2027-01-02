@@ -7,9 +7,9 @@ DB 에서 읽은 원문을 문장으로 옮깁니다. 말한 사실과 대조한
 import re                                 # 주 원문의 번호 찾기
 from dataclasses import dataclass, field  # 근거 묶음
 
-from ..model.candidate_tree_model import CandidateTree          # 후보 트리
-from ..model.hs_chapter_model import CHAPTER_NAMES, section_of  # 류 이름, 소속 부
-from .hs_code_util import masked_code                           # 번호 표기
+from final_team2_fastapi.trade.core.model.candidate_tree_model import CandidateTree          # 후보 트리
+from final_team2_fastapi.trade.core.model.hs_chapter_model import CHAPTER_NAMES, section_of  # 류 이름, 소속 부
+from final_team2_fastapi.trade.core.service.hs_code_util import masked_code                  # 번호 표기
 
 CONFIRMED, CHOSEN, CONFLICT = "확인됨", "고른 조건", "맞지 않음"
 OTHER = re.compile(r"^(?:기타|그\s*밖의)")                  # 앞 번호에 해당하지 않는 물품을 담는 품명

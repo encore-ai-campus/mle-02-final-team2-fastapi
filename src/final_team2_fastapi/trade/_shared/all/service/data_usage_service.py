@@ -8,9 +8,9 @@
     순서로 확인한다. 하나라도 확인되지 않으면 쓰지 않는다 (정책이 없는 것도 비사용).
 """
 
-import re                                              # 조건부 관세율의 적용 연도 형식 확인
-from ..model.agent_state_model import DataRestriction  # 데이터 사용 제한 자료형
-from ..model.evidence_model import EvidenceDocument    # 근거 문서 자료형
+import re                                                                         # 조건부 관세율의 적용 연도 형식 확인
+from ..model.agent_state_model import DataRestriction                             # 데이터 사용 제한 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import EvidenceDocument  # 근거 문서 자료형
 
 # 데이터 종류 (공통코드 DATA_KIND)
 TARIFF_RATE = "TARIFF_RATE"                       # 데이터 사용 정책에서 관세율 자료를 식별하는 공통 코드

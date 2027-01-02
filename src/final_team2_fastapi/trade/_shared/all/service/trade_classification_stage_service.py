@@ -19,15 +19,18 @@ from openai import OpenAI
 from pydantic import BaseModel, Field
 
 from ..config import RULE_MAX_FOLLOWUPS, RULE_MAX_QUESTIONS
-from ..model.classification_state_model import (STAGE_DIGITS, STAGE_LABELS, ClassificationCase, EvidenceCode,
-                                                ItemState, StageCandidate,
-                                                StageCondition, StageDecision)
-from ..model.hs_chapter_model import CHAPTER_NAMES
-from ..model.rule_model import (ChoiceAnswers, RulePath, SplitQuestion, UnknownFact, asks_legal_judgment, is_whole,
-                                question_options)
-from .hs_code_util import masked_code
+from final_team2_fastapi.trade.core.model.classification_state_model import (STAGE_DIGITS, STAGE_LABELS,
+                                                                             ClassificationCase, EvidenceCode,
+                                                                             ItemState, StageCandidate,
+                                                                             StageCondition, StageDecision)
+from final_team2_fastapi.trade.core.model.hs_chapter_model import CHAPTER_NAMES
+from final_team2_fastapi.trade.core.model.rule_model import (ChoiceAnswers, RulePath, SplitQuestion, UnknownFact,
+                                                             asks_legal_judgment, is_whole,
+                                                             question_options)
+from final_team2_fastapi.trade.core.service.hs_code_util import masked_code
 from .question_analysis_service import QuestionAnalysis, ask_structured
-from .trade_classification_lock_service import asked_before, locks_of, selected_change
+from final_team2_fastapi.trade.core.service.trade_classification_lock_service import (asked_before, locks_of,
+                                                                                      selected_change)
 from .trade_classification_service import (ASK_COMPLETE, ASK_DIRECT_SALE, ASK_ESSENTIAL, ASK_PACKAGING, ASK_PURPOSE,
                                            ClassificationJudgment)
 from .trade_rule_navigation_service import (WHOLE_KINDS, answered_already, fact_source, resume_stage, squash,

@@ -21,9 +21,9 @@ import time       # 처리 시간 측정
 import httpx                     # GPU 서버 호출
 from PIL import Image, ImageOps  # 방향 바로잡기와 조각 만들기
 
-from final_team2_fastapi.schemas.photo import PhotoField, TradePhotoView                     # 응답 모델
-from final_team2_fastapi.service.api_error import ApiError                                   # 코드가 있는 오류
-from final_team2_fastapi.trade._shared.all.llm_provider import THINKING_OFF, local_settings  # GPU 서버 설정
+from final_team2_fastapi.schemas.photo import PhotoField, TradePhotoView              # 응답 모델
+from final_team2_fastapi.service.api_error import ApiError                            # 코드가 있는 오류
+from final_team2_fastapi.trade.core.llm_provider import THINKING_OFF, local_settings  # GPU 서버 설정
 
 logger = logging.getLogger(__name__)  # 모듈 로거
 

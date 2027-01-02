@@ -17,7 +17,8 @@ from .question_analysis_service import (QuestionAnalysis, QuestionAnalysisServic
                                         direct_tariff_query, ask_structured, reference_in_question)
 from .trade_rule_navigation_service import rule_navigation_enabled             # 규정 단계 켜기·끄기
 from ..repository.trade_repository import today_text                           # Oracle 조회 기준과 같은 형식의 오늘 날짜 문자열 제공
-from .question_intent_service import is_unclear, needs_names, words_to_find    # 되물을 질문, 품목표 확인 (네 패키지 같음)
+# 되물을 질문, 품목표 확인 (네 패키지 같음)
+from final_team2_fastapi.trade.core.service.question_intent_service import is_unclear, needs_names, words_to_find
 from .trade_search_service import TradeSearchService                           # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 
 logger = logging.getLogger(__name__)  # 재검색 계획 실행을 이 Service의 로그 범주로 구분

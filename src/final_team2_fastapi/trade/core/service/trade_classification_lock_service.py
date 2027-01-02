@@ -8,8 +8,9 @@
 import re
 from difflib import SequenceMatcher
 
-from ..model.classification_state_model import STAGE_LABELS, ClassificationCase, ItemState, StageChange
-from ..model.rule_model import ChoiceAnswers
+from final_team2_fastapi.trade.core.model.classification_state_model import (STAGE_LABELS, ClassificationCase,
+                                                                             ItemState, StageChange)
+from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers
 
 LOCK_ORDER = ("CHAPTER", "HEADING", "SUBHEADING", "NATIONAL")  # 잠그는 단계 순서 (NOTE 는 류·호와 함께 다님)
 SAME_QUESTION = 0.8                                            # 이미 답한 질문과 같다고 보는 문장 유사도

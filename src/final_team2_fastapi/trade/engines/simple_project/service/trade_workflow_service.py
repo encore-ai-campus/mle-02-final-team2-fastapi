@@ -25,29 +25,31 @@ from langchain_core.outputs import LLMResult              # 채팅 모델 호출
 from langgraph.graph import END, START, StateGraph        # 노드·Edge·종료 조건을 가진 StateGraph 구성
 from langgraph.graph.state import CompiledStateGraph      # StateGraph.compile() 이 반환하는 실행 가능한 그래프
 
-from . import trade_supervisor_service as supervisor                                            # State를 읽고 다음 Agent를 고르는 규칙
+from . import trade_supervisor_service as supervisor                                       # State를 읽고 다음 Agent를 고르는 규칙
 # Agent 공유 자료형. TradeState 는 Supervisor 와 순환하지 않도록 model 에 둔다
 from ..model.agent_state_model import (AgentLogEntry, AgentNode, AgentWork, DataRestriction, GuardResult, LlmUsage,
                                        SearchPlan,
                                        SearchReuse, SupervisorUpdate, TradeState, VerificationReport)
-from ..model.evidence_model import CaseDocument, EvidenceDocument, RagDocument, TariffDocument  # 근거 문서 자료형
-from ..model.search_model import HsCandidate                                                    # 구성품별 HS 후보 자료형
-from .question_analysis_service import QuestionAnalysis                                         # Planner 분석 dict를 검증된 자료형으로 복원
-from .trade_classification_service import judge                                                 # 판단 유형과 확정 상태
+# 근거 문서 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import (CaseDocument, EvidenceDocument, RagDocument,
+                                                                 TariffDocument)
+from final_team2_fastapi.trade.core.model.search_model import HsCandidate                  # 구성품별 HS 후보 자료형
+from .question_analysis_service import QuestionAnalysis                                    # Planner 분석 dict를 검증된 자료형으로 복원
+from .trade_classification_service import judge                                            # 판단 유형과 확정 상태
 from ..tracing import note_span, traced
-from ..performance import add_stage                                                             # compile 시간을 요청 성능 기록에 추가
-from .question_intent_service import is_unclear                                                 # 되물을 질문인지
+from ..performance import add_stage                                                        # compile 시간을 요청 성능 기록에 추가
+from final_team2_fastapi.trade.core.service.question_intent_service import is_unclear      # 되물을 질문인지
 from .trade_answer_service import (POLICY_WITHHELD_ANSWER, PROCEDURE_SOURCE, WITHHELD_ANSWER, TradeAnswerService,
-                                   build_notices, direct_answer)                                # 답변과 정책 안내 생성
-from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService                              # 질문·문서·최종 답변 안전 검사
-from .trade_planner_service import TradePlannerService                                          # 질문 분석과 검색 계획 수립
-from .trade_search_service import TradeSearchService, drop_contradicted                         # 문서·HS 코드·관세 자료 검색
-from ..model.classification_state_model import STAGE_LABELS
-from .hs_code_util import masked_code                                                           # 화면 번호 표기
+                                   build_notices, direct_answer)                           # 답변과 정책 안내 생성
+from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService                         # 질문·문서·최종 답변 안전 검사
+from .trade_planner_service import TradePlannerService                                     # 질문 분석과 검색 계획 수립
+from .trade_search_service import TradeSearchService, drop_contradicted                    # 문서·HS 코드·관세 자료 검색
+from final_team2_fastapi.trade.core.model.classification_state_model import STAGE_LABELS
+from final_team2_fastapi.trade.core.service.hs_code_util import masked_code                # 화면 번호 표기
 # 분류 단계 전환과 완료 판단
 from .trade_classification_stage_service import (ClassificationStageService, SixStep, StageJudge, StageResult,
                                                  current_code, evidence_codes, finish_case, national_picks)
-from .trade_verification_service import TradeVerificationService                                # 생성 답변의 근거와 정책 검증
+from .trade_verification_service import TradeVerificationService                           # 생성 답변의 근거와 정책 검증
 # 근거 등급·갈림 지점·사전심사 안내
 from .trade_evidence_grade_service import (ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points,
                                            final_grades, grade_candidates)
@@ -61,10 +63,10 @@ from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said
-from ..detail_log import write                                                                  # 후보 트리를 다시 찾은 사유 기록
-from ..config import HS_NAME_TOP_K, RULE_MAX_FOLLOWUPS, RULE_NOTE_BUDGET, RULE_NOTE_UNITS       # 품명 검색·규정 문서 상한
-from ..model.rule_model import ChoiceAnswers, RulePath                                          # 사용자 답과 규정 단계 결과
-from ..model.evidence_model import RuleDocument                                                 # 규정 단계가 덧붙이는 부·류의 주 문서
+from ..detail_log import write                                                             # 후보 트리를 다시 찾은 사유 기록
+from ..config import HS_NAME_TOP_K, RULE_MAX_FOLLOWUPS, RULE_NOTE_BUDGET, RULE_NOTE_UNITS  # 품명 검색·규정 문서 상한
+from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers, RulePath        # 사용자 답과 규정 단계 결과
+from final_team2_fastapi.trade.core.model.evidence_model import RuleDocument               # 규정 단계가 덧붙이는 부·류의 주 문서
 
 logger = logging.getLogger(__name__)                               # Supervisor 배정과 단계 오류를 기록
 MISSING_DECISION = "고시 연번 {} 결정은 원문을 근거로 가져오지 못해 내용을 확인하지 못했습니다."  # 연번을 적은 질문의 근거 부족 안내

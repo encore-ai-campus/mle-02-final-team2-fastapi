@@ -16,14 +16,15 @@ from time import perf_counter                             # 요청 안에서 한
 from threading import RLock                               # 여러 요청이 동시에 첫 연결을 만들지 못하게 하는 재진입 잠금
 from pathlib import Path                                  # SQL Mapper 폴더 위치
 
-from final_team2_fastapi.trade.common.oracle_db_session import OracleDbSession  # SQL 실행·SQL 로그를 맡는 Common 세션
+from final_team2_fastapi.trade.common.oracle_db_session import OracleDbSession                    # SQL 실행·SQL 로그를 맡는 Common 세션
 # 조회 시 SQL 로그를 연결하고 접속 환경을 로딩
 from final_team2_fastapi.trade.common.query_log_config import attach_query_log_handlers, load_project_environment
-from final_team2_fastapi.trade.common.query_logger import QueryLogger           # 비밀번호·키 바인드 마스킹 기본 목록
+from final_team2_fastapi.trade.common.query_logger import QueryLogger                             # 비밀번호·키 바인드 마스킹 기본 목록
 # 결정 사례·관세율 문서와 출처 자료형
-from ..model.evidence_model import CaseDocument, NumberedGood, SourceInfo, TariffDocument, TariffRateLine
-from ..model.search_model import ChunkRow, HsHeadingRow                         # 청크·HS 품명 SQL 행 자료형
-from ..model.tariff_model import RateSqlRow, TariffRateRow                      # 관세율 SQL 행과 항목별 묶음 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import (CaseDocument, NumberedGood, SourceInfo,
+                                                                 TariffDocument, TariffRateLine)
+from final_team2_fastapi.trade.core.model.search_model import ChunkRow, HsHeadingRow              # 청크·HS 품명 SQL 행 자료형
+from final_team2_fastapi.trade.core.model.tariff_model import RateSqlRow, TariffRateRow           # 관세율 SQL 행과 항목별 묶음 자료형
 
 from ..performance import add_sql                           # 요청별 Oracle 호출 횟수·시간 누적
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES,
