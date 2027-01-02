@@ -24,19 +24,25 @@ from pydantic import BaseModel, Field                   # HS 후보 선택 결�
 from rank_bm25 import BM25Okapi                         # 메모리 BM25
 
 from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
-from final_team2_fastapi.trade.core.engine import current                                         # 실행 중인 엔진
+from final_team2_fastapi.trade.core.engine import current                                          # 실행 중인 엔진
 # 검색 집합 크기, 임베딩·관세 설정 및 RRF 상수
 from final_team2_fastapi.trade.core.config import (ANSWER_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES, MAX_HS_CODES,
                                                    MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)
-from final_team2_fastapi.trade.core.performance import add_embedding                              # 임베딩 호출 시간·토큰 누적
-from .data_usage_service import read_with_fallback
-from .data_usage_service import read_with_fallback
-from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
-                                 foreign_rate_notice, tariff_restriction)                         # 용도별 사용 정책과 대상 데이터 종류 상수
-from .question_analysis_service import QuestionAnalysis, ask_structured                           # 검색 질의와 후보 생성에 필요한 질문 분석 스키마와 모델 호출
-from .trade_classification_service import judge                                                   # 질문에 적힌 사실로 정한 판단 유형과 근거 통칙
-from .trade_classification_stage_service import STEP_RULE, FactQuestion, SixStep, fact_questions  # 번호를 가르는 질문 규칙과 소호 고르기 결과
-from .trade_rule_navigation_service import fact_source, rule_path_text                            # 물품 사실 원문, 후보 선택 입력에 붙일 규정 단계 문단
+from final_team2_fastapi.trade.core.performance import add_embedding                               # 임베딩 호출 시간·토큰 누적
+from final_team2_fastapi.trade.core.service.data_usage_service import read_with_fallback
+from final_team2_fastapi.trade.core.service.data_usage_service import read_with_fallback
+# 용도별 사용 정책과 대상 데이터 종류 상수
+from final_team2_fastapi.trade.core.service.data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH,
+                                                                       RULE_DOC, DataUsagePolicy,
+                                                                       foreign_rate_notice, tariff_restriction)
+# 검색 질의와 후보 생성에 필요한 질문 분석 스키마와 모델 호출
+from final_team2_fastapi.trade.core.service.question_analysis_service import QuestionAnalysis, ask_structured
+from final_team2_fastapi.trade.core.service.trade_classification_service import judge              # 질문에 적힌 사실로 정한 판단 유형과 근거 통칙
+# 번호를 가르는 질문 규칙과 소호 고르기 결과
+from final_team2_fastapi.trade.core.service.trade_classification_stage_service import (STEP_RULE, FactQuestion,
+                                                                                       SixStep, fact_questions)
+# 물품 사실 원문, 후보 선택 입력에 붙일 규정 단계 문단
+from final_team2_fastapi.trade.core.service.trade_rule_navigation_service import fact_source, rule_path_text
 from final_team2_fastapi.trade.core.model.hs_chapter_model import section_of
 # 규정 단계 결과(류·호 경로)와 사용자 답
 from final_team2_fastapi.trade.core.model.rule_model import (WHOLE_NAME, ChoiceAnswers, drop_accessories, is_whole,
@@ -46,14 +52,14 @@ from final_team2_fastapi.trade.core.model.state_model import DataRestriction
 if TYPE_CHECKING:                                                                                 # 타입 표기용
     # Agent State 와 데이터 사용 제한 자료형
     from final_team2_fastapi.trade.engines.simple_project.model.agent_state_model import TradeState
+    from final_team2_fastapi.trade.engines.simple_project.repository.trade_repository import TradeRepository
 # 근거 문서 자료형
 from final_team2_fastapi.trade.core.model.evidence_model import CaseDocument, RuleDocument, TariffDocument
 # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
 from final_team2_fastapi.trade.core.model.search_model import (ChunkHit, ChunkHitView, ChunkRow,
                                                                HsCandidate as HsCandidateRow, HsHeadingRow)
 from final_team2_fastapi.trade.core.model.tariff_model import TariffRateRow                       # 관세율 SQL 조회 행 자료형
-from ..repository.trade_repository import today_text                                              # 품명 판본과 관세율 기준일을 정할 오늘 날짜 문자열
-from ..repository.trade_repository import TradeRepository                                         # 검색 서비스가 호출하는 Repository 타입
+from final_team2_fastapi.trade.core.today import today_text                                       # 품명 판본과 관세율 기준일을 정할 오늘 날짜 문자열
 
 logger = logging.getLogger(__name__)  # 색인 부재와 검색 상태를 모듈 로그로 전달
 
@@ -315,7 +321,7 @@ class TradeSearchService:
     # ==============================================================
     # Controller가 조립한 모델 접속 객체와 Repository를 받아 요청 상태를 초기화
     # ==============================================================
-    def __init__(self, client: OpenAI, repository: TradeRepository, policy: DataUsagePolicy | None = None) -> None:
+    def __init__(self, client: OpenAI, repository: "TradeRepository", policy: DataUsagePolicy | None = None) -> None:
         self.client = client                # 임베딩과 HS 후보 구조화 요청에 사용할 API 객체
         self.repository = repository        # SQL Mapper 접근과 DB 데이터 조회를 위임할 Repository
         self._policy = policy               # Controller가 미리 읽은 정책이 있으면 재사용

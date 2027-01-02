@@ -50,7 +50,7 @@ HAS_TRACING = importlib.util.find_spec(f"{__package__}.tracing") is not None  # 
 OWN_FILES = ("execution.log", "execution.jsonl", "guardrails.log", "guardrails.jsonl", "prompt.log", "prompt.jsonl")
 BACKUPS = 3                                                                   # 용량 초과 시 남기는 이전 파일 수(.1 ~ .3)
 SKIP_FILES = {"detail_log.py", "tracing.py"}                                  # 호출 경로·위치에서 건너뛸 도우미 파일
-purged_days: set[date] = set()                                                # 오늘 보관 정책을 이미 실행했는지(프로세스당 하루 한 번)
+purged_days: set[tuple[date, Path]] = set()                                   # 오늘 보관 정책을 실행한 로그 폴더(폴더마다 하루 한 번)
 
 # 지금 실행 중인 Agent 이름
 current_agent: contextvars.ContextVar[str | None] = contextvars.ContextVar("trade_detail_agent", default=None)
@@ -241,9 +241,9 @@ def purge_old(base: Path) -> None:
     keep = int(os.getenv("TRADE_DETAIL_LOG_KEEP_DAYS", "30"))
     today = date.today()
 
-    if keep <= 0 or today in purged_days or not base.parent.exists():
+    if keep <= 0 or (today, base.parent) in purged_days or not base.parent.exists():
         return
-    purged_days.add(today)
+    purged_days.add((today, base.parent))
     limit = today - timedelta(days=keep)
 
     for folder in base.parent.iterdir():

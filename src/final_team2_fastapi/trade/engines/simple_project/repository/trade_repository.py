@@ -26,15 +26,17 @@ from final_team2_fastapi.trade.core.model.evidence_model import (CaseDocument, N
 from final_team2_fastapi.trade.core.model.search_model import ChunkRow, HsHeadingRow              # 청크·HS 품명 SQL 행 자료형
 from final_team2_fastapi.trade.core.model.tariff_model import RateSqlRow, TariffRateRow           # 관세율 SQL 행과 항목별 묶음 자료형
 
+from final_team2_fastapi.trade.core.today import today_text                                # 한국 시간 기준 오늘
 from final_team2_fastapi.trade.core.performance import add_sql                             # 요청별 Oracle 호출 횟수·시간 누적
 from ..config import DB_SCHEMA, DENIED_DB_USERS
 # 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
 from final_team2_fastapi.trade.core.config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS,
                                                    MAX_TARIFF_LINES, RRF_C, sql_log_path)
-from ..service.data_usage_service import mark_fallback
-from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
-                                          STANDARD_ITEM,
-                                          DataUsagePolicy)                                 # 데이터 사용 정책 판정
+from final_team2_fastapi.trade.core.service.data_usage_service import mark_fallback
+from final_team2_fastapi.trade.core.service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE,
+                                                                       RAG_PATH, RULE_DOC, SQL_PATH,
+                                                                       STANDARD_ITEM,
+                                                                       DataUsagePolicy)    # 데이터 사용 정책 판정
 
 logger = logging.getLogger(__name__)
 
@@ -171,14 +173,6 @@ def rate_value(rate: TariffRateRow) -> str:
 def date_text(value: str | None) -> str:
     """YYYYMMDD 를 YYYY-MM-DD 로. 값이 없으면 "확인되지 않음"."""
     return f"{value[:4]}-{value[4:6]}-{value[6:]}" if value and len(value) == 8 else "확인되지 않음"  # 8자리 날짜만 하이픈 형식으로 바꾸고 그 밖은 미확인으로 표시
-
-
-# ==============================================================
-# 질문에 기준일이 없을 때 쓸 한국 시간의 당일 날짜 반환
-# ==============================================================
-def today_text() -> str:
-    """조회 당일(한국 시간)의 YYYYMMDD. 사용자가 기준일을 말하지 않았을 때 세율의 유효기간을 평가하는 날짜다."""
-    return datetime.now(timezone(timedelta(hours=9))).strftime("%Y%m%d")   # 서버 시간대와 무관하게 한국 기준 오늘 날짜를 문자열로 반환
 
 
 # ==============================================================

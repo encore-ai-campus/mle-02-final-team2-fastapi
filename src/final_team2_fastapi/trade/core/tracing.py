@@ -1,6 +1,6 @@
 """Langfuse 실행 추적 설정: 요청 한 건을 하나의 Trace 로 남기고 원문 전송을 제한합니다.
 
-이 파일은 두 패키지에서 내용이 같고, 모듈 구분은 패키지 이름에서 얻는다.
+두 엔진이 같이 쓰며, Trace 이름과 구분 값은 실행 중인 엔진에서 얻는다.
 Langfuse 설정이 없거나 꺼져 있으면 추적만 건너뛰고 검색·답변은 그대로 실행한다.
 """
 
@@ -18,26 +18,38 @@ from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPat
 
 from final_team2_fastapi.trade.common.query_logger import QueryLogger  # 쿼리 로그와 같은 민감 키 목록
 
-from final_team2_fastapi.trade.core import mlflow_trace           # MLflow 에도 같은 구간을 기록 (따로 켜고 끔)
-from .detail_log import begin as detail_begin, end as detail_end  # 상세 로그의 실행 경계 기록
-from final_team2_fastapi.trade.core.config import PROJECT_ROOT    # .env 위치 계산
+from final_team2_fastapi.trade.core import mlflow_trace                                         # MLflow 에도 같은 구간을 기록 (따로 켜고 끔)
+from final_team2_fastapi.trade.core.engine import current                                       # 실행 중인 엔진
+from final_team2_fastapi.trade.core.detail_log import begin as detail_begin, end as detail_end  # 상세 로그의 실행 경계 기록
+from final_team2_fastapi.trade.core.config import PROJECT_ROOT                                  # .env 위치 계산
 
 logger = logging.getLogger(__name__)    # 추적 설정 문제를 알리는 로거
 TracedResult = TypeVar("TracedResult")  # 추적 대상 함수의 반환 타입(decorator 가 바꾸지 않는다)
 
 load_dotenv(PROJECT_ROOT / ".env")  # 기존 값을 유지하면서 환경변수 로딩
 
-# 패키지 이름이 곧 모듈 구분: trade_compliance_assistant.<패키지>.tracing
-BASE, PACKAGE = __name__.split(".")[-3:-1]                                         # 업무 패키지, 모듈 패키지
-MODE = "graphrag" if PACKAGE.endswith("graph") else "rag"                          # RAG 또는 GraphRAG 구분
-TRACE_NAME = f"trade-oracle-{PACKAGE.replace('_graph', '-graph')}"                 # 요청 Trace 이름
-TRACE_INFO = {"package": f"{BASE}.{PACKAGE}", "database": "oracle", "mode": MODE}  # 요청 Trace 메타데이터
+REQUEST_PREFIX = "trade-oracle-"  # 요청 Trace 이름의 앞부분
 
 KEYS = ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")                # 추적에 필요한 접속 설정 이름
 CAPTURE_TEXT = os.getenv("TRACE_CAPTURE_TEXT", "").lower() in ("1", "true", "yes", "on")  # 질문·답변 원문 전송 (평가·시연에서만 켠다)
 # 설정이 있고 꺼져 있지 않은 경우
 TRACING_ON = (all(os.getenv(name) for name in KEYS)
               and os.getenv("LANGFUSE_TRACING_ENABLED", "true").lower() not in ("0", "false", "no", "off"))
+
+
+# ==============================================================
+# 실행 중인 엔진의 요청 Trace 이름
+# ==============================================================
+def trace_name() -> str:
+    return f"{REQUEST_PREFIX}{current().name.replace('_graph', '-graph')}"
+
+
+# ==============================================================
+# 실행 중인 엔진의 요청 Trace 메타데이터
+# ==============================================================
+def trace_info() -> dict:
+    mode: str = "graphrag" if current().database == "neo4j" else "rag"                   # RAG 또는 GraphRAG 구분
+    return {"package": f"engines.{current().name}", "database": "oracle", "mode": mode}
 
 
 # ==============================================================
@@ -54,7 +66,7 @@ def mask_spans(*, params: MaskOtelSpansParams) -> MaskOtelSpansResult:
     patches = {}                                                        # Span ID별로 삭제·교체할 속성 변경 객체를 모음
 
     for identifier, span in params.spans.items():                             # SDK가 내보내기 직전 제공한 관측 ID와 속성을 순회
-        keep_text = CAPTURE_TEXT and span.name == TRACE_NAME                  # 원문을 남길 수 있는 span 인지
+        keep_text = CAPTURE_TEXT and span.name.startswith(REQUEST_PREFIX)     # 원문을 남길 수 있는 요청 span 인지 (전송 스레드에는 엔진이 없음)
         drop = [key for key in span.attributes
                 if key.endswith((".input", ".output")) and not keep_text]     # 제거할 입력·출력 속성
         change = {}                                                           # 값을 바꿀 속성
@@ -102,7 +114,8 @@ def current_trace_id() -> str | None:
 # 예외는 SDK 안으로 흘려보내지 않고 종류만 기록한 뒤 밖에서 다시 던진다 (SDK 는 예외 메시지 전체를 서버로 보낸다).
 # endregion
 # ==============================================================
-def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedResult]], Callable[..., TracedResult]]:
+def traced(name: str | Callable[[], str],
+           as_type: str = "span") -> Callable[[Callable[..., TracedResult]], Callable[..., TracedResult]]:
 
     # ==============================================================
     # 데코레이터 설정의 이름과 종류를 기억하는 래퍼 생성 함수
@@ -117,13 +130,14 @@ def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedRe
         # ==============================================================
         @functools.wraps(function)
         def run(*args: object, **kwargs: object) -> TracedResult:
+            label: str = name() if callable(name) else name        # 엔진마다 다른 이름은 호출할 때 정함
             failure = None                                         # 함수에서 발생한 예외
             result = None
-            detail = detail_begin(name, as_type, function)         # 상세 로그를 켠 경우에만 상태 반환
+            detail = detail_begin(label, as_type, function)        # 상세 로그를 켠 경우에만 상태 반환
 
             # 컨텍스트에 관측을 등록해 하위 호출을 연결하고 블록을 나갈 때 종료
-            with mlflow_trace.span(name, as_type), get_client().start_as_current_observation(name=name,
-                                                                                             as_type=as_type) as span:
+            with mlflow_trace.span(label, as_type), get_client().start_as_current_observation(name=label,
+                                                                                              as_type=as_type) as span:
 
                 try:
                     result = function(*args, **kwargs)                               # 기존 함수를 같은 위치·키워드 인자로 호출
@@ -156,7 +170,7 @@ def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedRe
 # Controller 진입점의 관측이 한 요청을 묶는 Trace의 시작점이다.
 # 각 Workflow 노드·검색·Guardrails 검사의 관측은 현재 컨텍스트에 연결된다. OpenAI 연동 Client가 수집하는 모델 호출 관측은 모델과 사용량을 담는 Generation이며 Workflow 콜백 합계와 범위가 다르다.
 # --------------------------------------------------------------
-trace_request = traced(TRACE_NAME)              # 질문 한 건을 하나의 Trace 로 묶는 decorator
+trace_request = traced(trace_name)              # 질문 한 건을 하나의 Trace 로 묶는 decorator
 trace_branch = traced("trade-branch-question")  # 가지 질문 한 건의 Trace
 
 
@@ -207,11 +221,11 @@ def trace_tool(trace_id: str | None) -> str:
 # technique 는 Controller 가 넘기면 Trace 메타데이터에만 기록한다(고급 RAG 기법이 검색에 연결되지 않아 동작을 바꾸지 않는다).
 # ==============================================================
 def describe_request(request_id: str, **info) -> None:
-    client = get_client()                                                                  # 현재 요청의 Trace 를 가진 client
-    client.update_current_span(metadata={**TRACE_INFO, "request_id": request_id, **info})  # 패키지 구분과 로컬 요청 ID를 묶어 DB 로그와 추적 기록을 대조
-    mlflow_trace.describe(**TRACE_INFO, request_id=request_id, **info)
+    client = get_client()                                                                    # 현재 요청의 Trace 를 가진 client
+    client.update_current_span(metadata={**trace_info(), "request_id": request_id, **info})  # 패키지 구분과 로컬 요청 ID를 묶어 DB 로그와 추적 기록을 대조
+    mlflow_trace.describe(**trace_info(), request_id=request_id, **info)
     found = mlflow_trace.current_trace()
-    trace_id: str | None = found[0] if found else client.get_current_trace_id()            # 추적이 꺼져 있으면 None. 주소는 서버에 물어야 해서 여기서 찾지 않음
+    trace_id: str | None = found[0] if found else client.get_current_trace_id()              # 추적이 꺼져 있으면 None. 주소는 서버에 물어야 해서 여기서 찾지 않음
 
     if trace_id:
         logger.info("%s Trace ID: %s (request_id=%s)", trace_tool(trace_id), trace_id, request_id)

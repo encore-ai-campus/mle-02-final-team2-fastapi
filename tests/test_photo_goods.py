@@ -1,8 +1,8 @@
 """사진 질문: 완제품 하나로 분석, 한국어 값, 내부 근거 표시 제거, 영유아용 번호 거르기."""
 
 from final_team2_fastapi.service import photo_reader, trade_engine
-from final_team2_fastapi.trade.engines.simple_project_graph.service import question_analysis_service as analysis
-from final_team2_fastapi.trade.engines.simple_project_graph.service import trade_search_service as search
+from final_team2_fastapi.trade.core.service import question_analysis_service as analysis
+from final_team2_fastapi.trade.core.service import trade_search_service as search
 
 MILK = "품명: 영양증진용 우유\n재질·원재료: 우유, 탈지분유, 유당, 카제인 나트륨, 식용유\n용도: 영양증진"
 

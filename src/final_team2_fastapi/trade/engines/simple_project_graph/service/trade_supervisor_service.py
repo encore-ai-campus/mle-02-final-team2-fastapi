@@ -12,11 +12,13 @@
 
 # State 와 Supervisor 변경값 자료형
 from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState, VerificationReport
-from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer  # 중간 상담 판정과 고정 안내문
-from .trade_followup_service import follow_questions
+# 중간 상담 판정과 고정 안내문
+from final_team2_fastapi.trade.core.service.trade_candidate_tree_service import (intermediate_answer, is_asking,
+                                                                                 review_answer)
+from final_team2_fastapi.trade.core.service.trade_followup_service import follow_questions
 # 되묻는 문장 (네 패키지 같음)
 from final_team2_fastapi.trade.core.service.question_intent_service import UNCLEAR_ANSWER, is_unclear
-from .trade_answer_service import PROCEDURE_ANSWER                                       # 물품 없는 FTA·관세 절차 질문의 고정 안내문
+from .trade_answer_service import PROCEDURE_ANSWER                                               # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 
 # ==============================================================
 # Supervisor가 무한 순환하지 않게 하는 요청별 실행 상한

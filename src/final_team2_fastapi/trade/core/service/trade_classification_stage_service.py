@@ -28,13 +28,16 @@ from final_team2_fastapi.trade.core.model.rule_model import (ChoiceAnswers, Rule
                                                              asks_legal_judgment, is_whole,
                                                              question_options)
 from final_team2_fastapi.trade.core.service.hs_code_util import masked_code
-from .question_analysis_service import QuestionAnalysis, ask_structured
+from final_team2_fastapi.trade.core.service.question_analysis_service import QuestionAnalysis, ask_structured
 from final_team2_fastapi.trade.core.service.trade_classification_lock_service import (asked_before, locks_of,
                                                                                       selected_change)
-from .trade_classification_service import (ASK_COMPLETE, ASK_DIRECT_SALE, ASK_ESSENTIAL, ASK_PACKAGING, ASK_PURPOSE,
-                                           ClassificationJudgment)
-from .trade_rule_navigation_service import (WHOLE_KINDS, answered_already, fact_source, resume_stage, squash,
-                                            tidy_choices, unknown_already)
+from final_team2_fastapi.trade.core.service.trade_classification_service import (ASK_COMPLETE, ASK_DIRECT_SALE,
+                                                                                 ASK_ESSENTIAL, ASK_PACKAGING,
+                                                                                 ASK_PURPOSE,
+                                                                                 ClassificationJudgment)
+from final_team2_fastapi.trade.core.service.trade_rule_navigation_service import (WHOLE_KINDS, answered_already,
+                                                                                  fact_source, resume_stage, squash,
+                                                                                  tidy_choices, unknown_already)
 
 logger = logging.getLogger(__name__)
 

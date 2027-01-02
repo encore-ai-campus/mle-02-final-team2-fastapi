@@ -48,11 +48,11 @@ def test_every_core_module_imports() -> None:
 def test_no_duplicated_source_files() -> None:
     seen: dict[tuple[str, str], Path] = {}      # (상대 경로, 내용 해시) -> 파일
 
-    for root in [*(TRADE / "engines").iterdir(), *(TRADE / "_shared").iterdir(), TRADE / "core"]:
+    for root in [*(TRADE / "engines").iterdir(), TRADE / "core"]:
         for path in root.rglob("*"):
             if not path.is_file() or path.name == "__init__.py" or "__pycache__" in path.parts:
                 continue
-            content = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()        # 줄바꿈 차이는 무시
+            content = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()      # 줄바꿈 차이는 무시
             key = (path.relative_to(root).as_posix(), content)
             assert key not in seen, f"같은 파일이 두 곳에 있다: {seen.get(key)} / {path}"
             seen[key] = path

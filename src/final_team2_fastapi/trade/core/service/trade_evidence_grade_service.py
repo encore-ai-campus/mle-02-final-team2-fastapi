@@ -16,7 +16,8 @@ from typing import Literal  # 등급 값
 from final_team2_fastapi.trade.core.model.evidence_model import CaseDocument     # 검색된 결정사례
 from final_team2_fastapi.trade.core.model.rule_model import RulePath, either_or  # 규정 단계 결과
 from final_team2_fastapi.trade.core.model.search_model import HsCandidate        # HS 후보
-from .trade_classification_service import ClassificationJudgment                 # 확정 상태
+# 확정 상태
+from final_team2_fastapi.trade.core.service.trade_classification_service import ClassificationJudgment
 
 Grade = Literal["A", "B", "C", "보류"]                                                        # 등급 값
 GRADE_ORDER: dict[str, int] = {"A": 3, "B": 2, "C": 1, "보류": 0}                             # 높을수록 근거가 강함

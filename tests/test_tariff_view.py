@@ -1,8 +1,8 @@
 """관세율이 응답과 답변에 나오는지. 외부 호출은 없다."""
 
-from final_team2_fastapi.service import tariff_view, trade_engine  # 표시 서비스와 결과 변환
+from final_team2_fastapi.service import tariff_view, trade_engine                  # 표시 서비스와 결과 변환
 # 중간 답변 생성
-from final_team2_fastapi.trade.engines.simple_project_graph.service.trade_candidate_tree_service import (
+from final_team2_fastapi.trade.core.service.trade_candidate_tree_service import (
     intermediate_answer)
 
 CODE = "8507602000"  # 시험용 국내 세번

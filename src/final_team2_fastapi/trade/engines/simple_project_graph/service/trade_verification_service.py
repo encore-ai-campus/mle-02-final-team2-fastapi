@@ -17,16 +17,19 @@ from typing import Literal  # LLM이 구조화 응답에 쓸 한정된 판정 �
 from openai import OpenAI              # Controller가 공급하는 모델 Client 타입
 from pydantic import BaseModel, Field  # 검증 응답의 JSON 필드 타입과 기본값 정의
 
-from .question_analysis_service import QuestionAnalysis, ask_structured                # LangChain의 구조화 모델 호출을 공통 이용
-from .trade_classification_service import check_stance_wording, judge                  # 확정 상태와 맞지 않는 분류 확정 표현 검사
+# LangChain의 구조화 모델 호출을 공통 이용
+from final_team2_fastapi.trade.core.service.question_analysis_service import QuestionAnalysis, ask_structured
+# 확정 상태와 맞지 않는 분류 확정 표현 검사
+from final_team2_fastapi.trade.core.service.trade_classification_service import check_stance_wording, judge
 # 답변의 보류 표시와 인용·세율·번호 검사 재사용
 from .trade_answer_service import CITATION, DATE, DIRECT_NOTICE, WITHHOLD_MARK, check_answer, long_codes
 from ..model.agent_state_model import DataRestriction, TradeState, VerificationReport  # State·제한·검증 판정 자료형
-from .trade_classification_stage_service import current_code                           # 선정한 번호 자릿수
+# 선정한 번호 자릿수
+from final_team2_fastapi.trade.core.service.trade_classification_stage_service import current_code
 from final_team2_fastapi.trade.core.model.evidence_model import EvidenceDocument       # 근거 문서 자료형
 from final_team2_fastapi.trade.core.model.search_model import HsCandidate              # 구성품별 HS 후보 자료형
 from ..model.graph_model import GraphTrace                                             # 그래프 탐색 결과 자료형
-from .. import detail_log                                                              # 판정 결과 상세 로그(켠 경우에만)
+from final_team2_fastapi.trade.core import detail_log                                  # 판정 결과 상세 로그(켠 경우에만)
 
 logger = logging.getLogger(__name__)  # 검증 결과를 해당 Service의 로그 범주로 구분
 

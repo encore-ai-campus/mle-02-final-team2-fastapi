@@ -11,6 +11,8 @@ from types import SimpleNamespace  # 가짜 저장소
 import pytest  # 테스트 도구
 
 from final_team2_fastapi.trade.core import config as paths         # 로그 경로
+from final_team2_fastapi.trade.core import detail_log, tracing     # 상세 로그, 추적
+from final_team2_fastapi.trade.core.service import trade_form_reference_service, trade_search_service
 from final_team2_fastapi.trade.core.engine import Engine, current  # 실행 중인 엔진
 
 ROOT = Path(__file__).resolve().parents[1]            # 저장소 루트
@@ -22,13 +24,6 @@ ENGINES = ("simple_project", "simple_project_graph")
 # ==============================================================
 def engine_config(engine: str):
     return importlib.import_module(f"final_team2_fastapi.trade.engines.{engine}.config")
-
-
-# ==============================================================
-# 엔진 하나의 추적 모듈
-# ==============================================================
-def engine_tracing(engine: str):
-    return importlib.import_module(f"final_team2_fastapi.trade.engines.{engine}.tracing")
 
 
 # ==============================================================
@@ -63,11 +58,15 @@ def test_log_paths(monkeypatch, engine, replay):
 @pytest.mark.parametrize("engine, name, mode", [
     ("simple_project", "trade-oracle-simple_project", "rag"),
     ("simple_project_graph", "trade-oracle-simple_project-graph", "graphrag")])
-def test_trace_identity(engine, name, mode):
-    tracing = engine_tracing(engine)
+def test_trace_identity(monkeypatch, engine, name, mode):
+    seen = []
+    monkeypatch.setattr(tracing, "detail_begin", lambda label, *_: seen.append(label))
 
-    assert tracing.TRACE_NAME == name
-    assert tracing.TRACE_INFO == {"package": f"engines.{engine}", "database": "oracle", "mode": mode}
+    with engine_module(engine, "engine").ENGINE.use():
+        assert tracing.trace_name() == name
+        tracing.traced(tracing.trace_name)(lambda: None)()  # 요청 함수에 붙는 방식
+        assert tracing.trace_info() == {"package": f"engines.{engine}", "database": "oracle", "mode": mode}
+    assert seen == [name]
 
 
 # ==============================================================
@@ -75,8 +74,8 @@ def test_trace_identity(engine, name, mode):
 # ==============================================================
 @pytest.fixture
 def shared_modules():
-    search = engine_module("simple_project", "service.trade_search_service")
-    reference = engine_module("simple_project", "service.trade_form_reference_service")
+    search = trade_search_service
+    reference = trade_form_reference_service
 
     def clear() -> None:
         search.CORPUS.clear()
@@ -160,3 +159,20 @@ def test_reference_caches_are_not_shared(shared_modules):
                          reference.load_reference([], "850760")["edition"]))
 
     assert seen == [(name,) * 3 for name in ENGINES * 2]
+
+
+# ==============================================================
+# 상세 로그의 오래된 파일 정리는 엔진 폴더마다 실행한다
+# ==============================================================
+def test_old_detail_logs_are_purged_per_engine(tmp_path, monkeypatch):
+    monkeypatch.delenv("TRADE_DETAIL_LOG_KEEP_DAYS", raising=False)
+    monkeypatch.setattr(detail_log, "purged_days", set())
+    old = []
+
+    for name in ENGINES:
+        old.append(tmp_path / name / "2000-01-01" / "execution.log")
+        old[-1].parent.mkdir(parents=True)
+        old[-1].write_text("x", encoding="utf-8")
+        detail_log.purge_old(tmp_path / name / "today")
+
+    assert [path.exists() for path in old] == [False, False]

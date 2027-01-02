@@ -6,7 +6,7 @@
 import re  # 품목번호 숫자 추출
 
 # 이전 연도 안내 문구
-from final_team2_fastapi.trade.engines.simple_project_graph.service.data_usage_service import fallback_notice
+from final_team2_fastapi.trade.core.service.data_usage_service import fallback_notice
 
 
 # ==============================================================
