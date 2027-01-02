@@ -32,13 +32,13 @@ SQL_LOGGER_NAME = f"{COMMON_LOGGER_ROOT}.sql"
 NEO4J_LOGGER_NAME = f"{COMMON_LOGGER_ROOT}.neo4j"
 QUERY_LOGGER_NAMES = (SQL_LOGGER_NAME, NEO4J_LOGGER_NAME)
 QUERY_LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
-_HANDLER_MARK = "common_query_log"                                                                                                                               # 이 모듈이 붙인 handler 표시
+_HANDLER_MARK = "common_query_log"                                   # 이 모듈이 붙인 handler 표시
 _FILE_HANDLER_MARK = "common_sql_file_log"
 CYPHER_FILE_LOGGER_NAME = f"{COMMON_LOGGER_ROOT}.cypher_file"
 _CYPHER_FILE_HANDLER_MARK = "common_cypher_file_log"
 
 
-REPLAY_EXTENSIONS = frozenset({".sql", ".cypher"})                                                                                                                  # 회전 뒤에도 확장자를 유지할 재실행 파일 확장자
+REPLAY_EXTENSIONS = frozenset({".sql", ".cypher"})  # 회전 뒤에도 확장자를 유지할 재실행 파일 확장자
 
 
 # ==============================================================
@@ -114,7 +114,7 @@ class SqlFileFormatter(logging.Formatter):
     # ==============================================================
     def format(self, record: logging.LogRecord) -> str:
         message = record.getMessage()
-        if getattr(record, "request_block", False):                                                                                                              # 요청 시작·종료 블록은 이미 ``--`` 주석이다
+        if getattr(record, "request_block", False):                 # 요청 시작·종료 블록은 이미 ``--`` 주석이다
             return message
         timestamp = self.formatTime(record, "%Y-%m-%d %H:%M:%S")
         if getattr(record, "sql_file_replay", False):
@@ -204,7 +204,8 @@ def attach_query_log_handlers(*, terminal: bool = True, file: bool = True,
         if terminal and not existing:
             handler = logging.StreamHandler(sys.stderr)
             handler.setFormatter(logging.Formatter(QUERY_LOG_FORMAT))
-            handler.addFilter(lambda record: not getattr(record, "sql_file_replay", False) and not getattr(record, "request_block", False))
+            handler.addFilter(lambda record: not getattr(record, "sql_file_replay", False)
+                              and not getattr(record, "request_block", False))
             setattr(handler, _HANDLER_MARK, True)
             logger.addHandler(handler)
         logger.propagate = False
@@ -219,7 +220,8 @@ def attach_query_log_handlers(*, terminal: bool = True, file: bool = True,
         path.parent.mkdir(parents=True, exist_ok=True)
         handler = make_rotating_handler(path, max_bytes, backup_count)
         handler.setFormatter(SqlFileFormatter())
-        handler.addFilter(lambda record: getattr(record, "sql_file_replay", False) or not record.getMessage().startswith("QUERY ["))
+        handler.addFilter(lambda record: getattr(record, "sql_file_replay", False)
+                          or not record.getMessage().startswith("QUERY ["))
         setattr(handler, _FILE_HANDLER_MARK, True)
         logger.addHandler(handler)
     if file:
@@ -236,7 +238,8 @@ def detach_query_log_handlers() -> None:
     """
     for name in QUERY_LOGGER_NAMES:
         logger = logging.getLogger(name)
-        handlers = [handler for handler in logger.handlers if getattr(handler, _HANDLER_MARK, False) or getattr(handler, _FILE_HANDLER_MARK, False)]
+        handlers = [handler for handler in logger.handlers if getattr(handler, _HANDLER_MARK, False)
+                    or getattr(handler, _FILE_HANDLER_MARK, False)]
         if not handlers:
             continue
         for handler in handlers:
@@ -245,13 +248,16 @@ def detach_query_log_handlers() -> None:
         logger.setLevel(logging.NOTSET)
         logger.propagate = True
 
+
 # endregion
 # region 2-1. 터미널 로그 설정 (CLI·Streamlit 공통, 업무 패키지가 명시적으로 호출)
 TERMINAL_LOG_FORMAT = "%(asctime)s %(levelname)-7s %(message)s"
 TERMINAL_LOG_DATE_FORMAT = "%H:%M:%S"
 _TERMINAL_HANDLER_MARK = "common_terminal_log"
-NOISY_LIBRARY_LOGGERS = ("httpx", "httpcore", "openai", "nemoguardrails", "langfuse", "neo4j", "langchain", "langchain_core",
-                         "langchain_openai", "langgraph", "urllib3", "asyncio", "opentelemetry", "fastembed", "hpack")        # 기본에서 WARNING 이상만 보일 외부 라이브러리 logger
+# 기본에서 WARNING 이상만 보일 외부 라이브러리 logger
+NOISY_LIBRARY_LOGGERS = ("httpx", "httpcore", "openai", "nemoguardrails", "langfuse", "neo4j", "langchain",
+                         "langchain_core",
+                         "langchain_openai", "langgraph", "urllib3", "asyncio", "opentelemetry", "fastembed", "hpack")
 
 
 # ==============================================================
@@ -269,7 +275,8 @@ def terminal_log_level(env_name: str = "LOG_LEVEL", default: str = "INFO") -> in
 # ==============================================================
 # 업무 패키지 진행 로그의 터미널 출력 설정
 # ==============================================================
-def configure_terminal_logging(app_logger_names: tuple[str, ...], *, env_name: str = "LOG_LEVEL", default: str = "INFO") -> int:
+def configure_terminal_logging(app_logger_names: tuple[str, ...], *, env_name: str = "LOG_LEVEL",
+                               default: str = "INFO") -> int:
     """업무 패키지의 진행 로그만 터미널에 읽기 쉽게 보이도록 logging 을 설정하고 적용한 수준을 반환한다.
 
     - ``app_logger_names`` 의 logger 는 설정한 수준(기본 INFO)으로 출력한다.
@@ -288,7 +295,7 @@ def configure_terminal_logging(app_logger_names: tuple[str, ...], *, env_name: s
         root.addHandler(handler)
     handler.setFormatter(logging.Formatter(TERMINAL_LOG_FORMAT, datefmt=TERMINAL_LOG_DATE_FORMAT))
     handler.setLevel(logging.DEBUG if debug else logging.INFO)
-    root.setLevel(level if debug else logging.WARNING)                                                                         # 앱 밖 logger 는 WARNING 이상만(DEBUG 설정 때는 모두)
+    root.setLevel(level if debug else logging.WARNING)                                             # 앱 밖 logger 는 WARNING 이상만(DEBUG 설정 때는 모두)
     for name in app_logger_names:
         logging.getLogger(name).setLevel(level)
     for name in NOISY_LIBRARY_LOGGERS:
@@ -313,7 +320,8 @@ def format_request_start(request_id: str, mode: str, question: str | None = None
 def format_request_summary(*, request_id: str, status: str, total_seconds: float, agents: list[dict] | tuple = (),
                            guard_checks: list[dict] | tuple = (), verification: list[dict] | tuple = (),
                            recovery: str | None = None, query_kind: str = "", query_calls: int = 0,
-                           query_seconds: float = 0.0, log_dir: str | Path | None = None, log_files: tuple[str, ...] = (),
+                           query_seconds: float = 0.0, log_dir: str | Path | None = None,
+                           log_files: tuple[str, ...] = (),
                            trace_id: str | None = None, trace_tool: str = "Langfuse") -> str:
     """터미널에 보여 줄 요청 종료 요약(여러 줄). 값이 없는 항목은 줄을 만들지 않는다.
 
@@ -322,9 +330,11 @@ def format_request_summary(*, request_id: str, status: str, total_seconds: float
     """
     lines = [f"요청 종료 REQUEST_ID={request_id} 상태={status} 전체 {total_seconds:.1f}s"]
     if agents:
-        lines.append("  Agent 배정·시간: " + " → ".join(f"{item['agent']} {float(item['seconds']):.1f}s" for item in agents))
+        lines.append("  Agent 배정·시간: " + " → ".join(f"{item['agent']} {float(item['seconds']):.1f}s"
+                                                    for item in agents))
     if guard_checks:
-        lines.append("  Guardrails: " + " · ".join(f"{item['check']} {item['status']} {float(item['seconds']):.1f}s" for item in guard_checks))
+        lines.append("  Guardrails: " + " · ".join(f"{item['check']} {item['status']} {float(item['seconds']):.1f}s"
+                                                   for item in guard_checks))
     if verification:
         lines.append("  Verification: " + " → ".join(str(item.get("verdict")) for item in verification)
                      + (f" (복구: {recovery})" if recovery else " (복구 없음)"))
@@ -356,22 +366,23 @@ def safe_question_text(question: str | None) -> str | None:
 class RequestLog:
     """질문(검색) 요청 한 건의 로그 정보. 요청마다 새로 만들어지며 쿼리 순번은 SQL·Cypher 파일별로 센다."""
 
-    request_id: str                                                                                                                                              # 요청 구분자 (같은 파일에 여러 요청이 섞여도 이 값으로 구분)
+    request_id: str                                                                  # 요청 구분자 (같은 파일에 여러 요청이 섞여도 이 값으로 구분)
     project: str
     module: str
     mode: str
-    question: str | None                                                                                                                                         # None 이면 기록하지 않는다
+    question: str | None                                                             # None 이면 기록하지 않는다
     started_at: datetime = field(default_factory=datetime.now)
     started: float = field(default_factory=perf_counter)
-    counts: dict[str, int] = field(default_factory=lambda: {"sql": 0, "cypher": 0})                                                                              # 파일별 쿼리 실행 순번 마지막 값
-    started_kinds: set[str] = field(default_factory=set)                                                                                                         # START 를 이미 기록한 파일 종류
+    counts: dict[str, int] = field(default_factory=lambda: {"sql": 0, "cypher": 0})  # 파일별 쿼리 실행 순번 마지막 값
+    started_kinds: set[str] = field(default_factory=set)                             # START 를 이미 기록한 파일 종류
     error_type: str | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
-_current_request: contextvars.ContextVar[RequestLog | None] = contextvars.ContextVar("common_query_request", default=None)
+_current_request: contextvars.ContextVar[RequestLog | None] = contextvars.ContextVar("common_query_request",
+                                                                                     default=None)
 _REQUEST_RULE = "=" * 72
-_COMMENT = {"sql": "--", "cypher": "//"}                                                                                                                         # 파일 종류별 주석 기호
+_COMMENT = {"sql": "--", "cypher": "//"}  # 파일 종류별 주석 기호
 
 
 # ==============================================================
@@ -466,7 +477,7 @@ def _end_block(request: RequestLog) -> None:
                  f"REQUEST_ID  : {request.request_id}", f"QUERY_COUNT : {request.counts[kind]}",
                  f"TOTAL_ELAPSED: {elapsed:.3f}s", f"STATUS      : {'ERROR' if request.error_type else 'SUCCESS'}"]
         if request.error_type:
-            lines.append(f"ERROR_TYPE  : {request.error_type}")                                                                                                  # 예외 메시지에는 비밀값이 섞일 수 있어 기록하지 않는다
+            lines.append(f"ERROR_TYPE  : {request.error_type}")                                   # 예외 메시지에는 비밀값이 섞일 수 있어 기록하지 않는다
         lines.append(_REQUEST_RULE)
         _write_block(kind, lines)
     request.started_kinds.clear()

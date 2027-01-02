@@ -48,14 +48,14 @@ from .query_session import QuerySession
 logger = logging.getLogger(f"{SQL_LOGGER_NAME}.oracle")
 
 REQUIRED_ENV_NAMES: tuple[str, ...] = ("ORACLE_USER", "ORACLE_PASSWORD", "ORACLE_DSN")
-WALLET_PEM_FILE = "ewallet.pem"                                                                                                          # Thin 모드가 읽는 Wallet 파일(cwallet.sso는 Thick 모드 전용)
+WALLET_PEM_FILE = "ewallet.pem"                                                         # Thin 모드가 읽는 Wallet 파일(cwallet.sso는 Thick 모드 전용)
 TNSNAMES_FILE = "tnsnames.ora"
 # 공통 코드 기준(2026-11-28): Mapper 기본 확장자는 .sql (Repository 와 같은 이름·같은 폴더).
 # 기존 프로젝트 사본은 mapper_suffix=".oracle" 로 그대로 쓸 수 있다.
 # PostgresDbSession도 *.sql 을 재귀 검색하므로 한 mapper_root에는 한 DB의 mapper만 둔다.
 DEFAULT_MAPPER_SUFFIX = ".sql"
 LEGACY_MAPPER_SUFFIX = ".oracle"
-MAPPER_SUFFIX = DEFAULT_MAPPER_SUFFIX                                                                                                    # 하위 호환용 이름(기본 확장자)
+MAPPER_SUFFIX = DEFAULT_MAPPER_SUFFIX                                                   # 하위 호환용 이름(기본 확장자)
 # 명시적 VECTOR 바인드에서 Python list/tuple 을 바꿀 array 형식(FLOAT32). 기존 임베딩 컬럼은 VECTOR(1536, FLOAT32).
 VECTOR_ARRAY_TYPECODE = "f"
 # python-oracledb 가 VECTOR 로 바인드하는 array.array 형식: FLOAT32 / FLOAT64 / INT8 / BINARY
@@ -78,9 +78,9 @@ _PLSQL_START = re.compile(
 # combined SQL 로그 렌더링(로그 전용, 실행에는 쓰지 않는다)
 _BIND_NAME_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$#")
 _Q_QUOTE_CLOSERS = {"[": "]", "{": "}", "(": ")", "<": ">"}
-LOG_BYTES_PREVIEW_LIMIT = 64                                                                                                             # combined 로그에 HEXTORAW 로 그대로 표시할 최대 bytes 길이
-ORACLE_LITERAL_MAX_BYTES = 4000                                                                                                          # SQL 문자열 리터럴 최대 길이(초과 시 ORA-01704). 넘으면 CLOB 조각으로 결합
-ORACLE_CLOB_CHUNK_BYTES = 3000                                                                                                           # CLOB 조각 하나의 UTF-8 bytes 상한 (리터럴 한도보다 여유 있게)
+LOG_BYTES_PREVIEW_LIMIT = 64                                                                       # combined 로그에 HEXTORAW 로 그대로 표시할 최대 bytes 길이
+ORACLE_LITERAL_MAX_BYTES = 4000                                                                    # SQL 문자열 리터럴 최대 길이(초과 시 ORA-01704). 넘으면 CLOB 조각으로 결합
+ORACLE_CLOB_CHUNK_BYTES = 3000                                                                     # CLOB 조각 하나의 UTF-8 bytes 상한 (리터럴 한도보다 여유 있게)
 NOTE_MASKED = "-- NOT REPRODUCIBLE AS-IS: masked values ('<MASKED>') differ from the executed values"
 NOTE_VECTOR = "-- NOT REPRODUCIBLE AS-IS: vector values are shown as previews, not the executed values"
 NOTE_BYTES = "-- NOT REPRODUCIBLE AS-IS: long binary values are shown as previews, not the executed values"
@@ -284,9 +284,9 @@ def _clob_concat(text: str) -> str:
     current: list[str] = []
     size = 0
     for char in text:
-        piece = "''" if char == "'" else char                                                                                            # 이스케이프한 표기로 크기를 센다
+        piece = "''" if char == "'" else char                                             # 이스케이프한 표기로 크기를 센다
         piece_bytes = len(piece.encode("utf-8"))
-        if current and size + piece_bytes > ORACLE_CLOB_CHUNK_BYTES:                                                                     # 다음 문자가 들어가지 않으면 조각을 닫음
+        if current and size + piece_bytes > ORACLE_CLOB_CHUNK_BYTES:                      # 다음 문자가 들어가지 않으면 조각을 닫음
             chunks.append("".join(current))
             current, size = [], 0
         current.append(piece)
@@ -314,7 +314,7 @@ def _timestamp_literal(value: datetime) -> str:
     """datetime 을 ``TIMESTAMP 'YYYY-MM-DD HH24:MI:SS[.FF] [TZH:TZM]'`` 리터럴로 만든다."""
     timespec = "microseconds" if value.microsecond else "seconds"
     text = value.replace(tzinfo=None).isoformat(sep=" ", timespec=timespec)
-    offset = value.strftime("%z")                                                                                                        # 예: "+0900", tz 정보가 없으면 ""
+    offset = value.strftime("%z")                                                    # 예: "+0900", tz 정보가 없으면 ""
     if offset:
         text += f" {offset[:3]}:{offset[3:5]}"
     return f"TIMESTAMP '{text}'"
@@ -367,7 +367,7 @@ def oracle_literal(value: Any, max_literal_bytes: int = ORACLE_LITERAL_MAX_BYTES
     if isinstance(value, date):
         return f"DATE '{value.isoformat()}'"
     if isinstance(value, time):
-        return _quote_text(value.isoformat())                                                                                            # Oracle 에는 TIME 타입이 없어 문자열로 표시
+        return _quote_text(value.isoformat())                                                      # Oracle 에는 TIME 타입이 없어 문자열로 표시
     if isinstance(value, timedelta):
         return _interval_literal(value)
     if isinstance(value, (bytes, bytearray, memoryview)):
@@ -453,17 +453,17 @@ def render_oracle_sql(sql: str, parameters: Any, max_literal_bytes: int = ORACLE
         end: int | None = None
         if char == "-" and sql.startswith("--", index):
             newline = sql.find("\n", index)
-            end = length if newline < 0 else newline                                                                                     # 줄 주석: 줄바꿈 전까지 그대로
+            end = length if newline < 0 else newline                                         # 줄 주석: 줄바꿈 전까지 그대로
         elif char == "/" and sql.startswith("/*", index):
             close = sql.find("*/", index + 2)
-            end = length if close < 0 else close + 2                                                                                     # 블록 주석·옵티마이저 힌트 그대로
+            end = length if close < 0 else close + 2                                         # 블록 주석·옵티마이저 힌트 그대로
         elif char in "qQ":
-            end = _q_quote_end(sql, index)                                                                                               # q'[...]' 대체 인용 리터럴
+            end = _q_quote_end(sql, index)                                                   # q'[...]' 대체 인용 리터럴
         elif char == "'":
-            end = _skip_quoted(sql, index)                                                                                               # 일반 문자열 리터럴
+            end = _skip_quoted(sql, index)                                                   # 일반 문자열 리터럴
         elif char == '"':
             close = sql.find('"', index + 1)
-            end = length if close < 0 else close + 1                                                                                     # 따옴표 식별자
+            end = length if close < 0 else close + 1                                         # 따옴표 식별자
         elif char == ":" and index + 1 < length and sql[index + 1] in _BIND_NAME_CHARS and sql[index + 1] not in "$#":
             name_end = index + 1
             while name_end < length and sql[name_end] in _BIND_NAME_CHARS:
@@ -584,18 +584,18 @@ class OracleDbSession(QuerySession):
     # ==============================================================
     # 멤버 변수 (값은 __init__ 에서 할당)
     # ==============================================================
-    mapper_root: Path                                                                                                                    # mapper 검색 시작 폴더
-    mapper_suffix: str                                                                                                                   # mapper 파일 확장자 (.sql 기본, .oracle 호환)
-    camel_case_keys: bool                                                                                                                # 결과 key camelCase 변환 여부
-    read_only: bool                                                                                                                      # 쓰기 차단 + SET TRANSACTION READ ONLY
-    require_transaction: bool                                                                                                            # 트랜잭션 밖 변경 SQL 거부
-    denied_users: frozenset[str]                                                                                                         # 접속 거부 계정(대문자)
-    verify_session_user: bool                                                                                                            # 실제 SESSION_USER 확인 여부
-    vector_keys: frozenset[str]                                                                                                          # VECTOR 로 바인드할 파라미터 이름(대문자)
-    max_string_size: str                                                                                                                 # Oracle 문자열 한도 STANDARD 또는 EXTENDED
-    query_logger: QueryLogger                                                                                                            # SQL·파라미터·결과 로그
-    mappers: dict[str, str]                                                                                                              # "namespace.statement" → SQL
-    mapper_paths: dict[str, Path]                                                                                                        # "namespace.statement" → mapper 파일 경로
+    mapper_root: Path              # mapper 검색 시작 폴더
+    mapper_suffix: str             # mapper 파일 확장자 (.sql 기본, .oracle 호환)
+    camel_case_keys: bool          # 결과 key camelCase 변환 여부
+    read_only: bool                # 쓰기 차단 + SET TRANSACTION READ ONLY
+    require_transaction: bool      # 트랜잭션 밖 변경 SQL 거부
+    denied_users: frozenset[str]   # 접속 거부 계정(대문자)
+    verify_session_user: bool      # 실제 SESSION_USER 확인 여부
+    vector_keys: frozenset[str]    # VECTOR 로 바인드할 파라미터 이름(대문자)
+    max_string_size: str           # Oracle 문자열 한도 STANDARD 또는 EXTENDED
+    query_logger: QueryLogger      # SQL·파라미터·결과 로그
+    mappers: dict[str, str]        # "namespace.statement" → SQL
+    mapper_paths: dict[str, Path]  # "namespace.statement" → mapper 파일 경로
 
     # ==============================================================
     # 로그 설정과 pool 을 보관하고 mapper 등록
@@ -635,12 +635,12 @@ class OracleDbSession(QuerySession):
         self.verify_session_user = verify_session_user
         self.vector_keys = frozenset(str(key).upper() for key in vector_keys)
         self._pool = pool
-        self._owns_pool = pool is None                                                                                                   # 직접 만든 pool만 close()에서 닫는다
+        self._owns_pool = pool is None                                                 # 직접 만든 pool만 close()에서 닫는다
         self._pool_lock = RLock()
-        self._local = local()                                                                                                            # thread 별 트랜잭션 연결(_active_connection)
-        self._open_transactions = 0                                                                                                      # 모든 thread에서 진행 중인 트랜잭션 수(close() 보호용)
+        self._local = local()                                                          # thread 별 트랜잭션 연결(_active_connection)
+        self._open_transactions = 0                                                    # 모든 thread에서 진행 중인 트랜잭션 수(close() 보호용)
         self._session_user_verified = False
-        self._expected_user: str | None = None                                                                                           # 직접 만든 pool 의 ORACLE_USER (verify_session_user 비교용)
+        self._expected_user: str | None = None                                         # 직접 만든 pool 의 ORACLE_USER (verify_session_user 비교용)
         self.query_logger = QueryLogger(
             logger,
             log_mode=sql_log_mode,
@@ -649,8 +649,8 @@ class OracleDbSession(QuerySession):
             mode_option_name="sql_log_mode",
             query_label="SQL",
             sensitive_keys=sensitive_log_keys,
-            combined_params_line=False,                                                                                                  # combined 는 결합 SQL만 출력(PARAMS 줄 중복 제거, 2026-11-28)
-            allow_replay=True,                                                                                                           # 재실행용 결합 SQL 모드 허용 (2026-11-28)
+            combined_params_line=False,                                                # combined 는 결합 SQL만 출력(PARAMS 줄 중복 제거, 2026-11-28)
+            allow_replay=True,                                                         # 재실행용 결합 SQL 모드 허용 (2026-11-28)
         )
         self.mappers: dict[str, str] = {}
         self.mapper_paths: dict[str, Path] = {}
@@ -756,7 +756,8 @@ class OracleDbSession(QuerySession):
             for candidate in _HEADER_LIKE.finditer(text):
                 if candidate.start() not in valid_starts:
                     line_no = text.count("\n", 0, candidate.start()) + 1
-                    raise ValueError(f"Malformed '-- name:' line at {path}:{line_no}; use '-- name: statement_name' alone on the line")
+                    raise ValueError(
+                        f"Malformed '-- name:' line at {path}:{line_no}; use '-- name: statement_name' alone on the line")
             if not headers:
                 raise ValueError(f"No '-- name: statement' declarations found in '{path}'")
             namespace = path.stem
@@ -813,11 +814,11 @@ class OracleDbSession(QuerySession):
         """
         with self._pool_lock:
             if self._pool is None:
-                import oracledb                                                                                                          # 실제 접속이 필요할 때만 드라이버를 불러온다
+                import oracledb     # 실제 접속이 필요할 때만 드라이버를 불러온다
 
-                load_project_environment()                                                                                               # 저장소 .env를 읽되 이미 설정된 프로세스 환경변수는 유지
+                load_project_environment()                                          # 저장소 .env를 읽되 이미 설정된 프로세스 환경변수는 유지
                 params = oracle_connect_params()
-                self._check_user_policy(params["user"], source="ORACLE_USER")                                                            # 거부 계정은 접속 시도 전에 차단
+                self._check_user_policy(params["user"], source="ORACLE_USER")       # 거부 계정은 접속 시도 전에 차단
                 min_size, max_size = pool_size_settings()
                 try:
                     # Thin 모드 기본값을 그대로 쓴다(init_oracle_client()를 호출하지 않음).
@@ -853,7 +854,7 @@ class OracleDbSession(QuerySession):
                 with connection.cursor() as cursor:
                     cursor.execute(SESSION_USER_SQL)
                     row = cursor.fetchone()
-                connection.rollback()                                                                                                    # 조회만 했으므로 트랜잭션 상태를 남기지 않는다
+                connection.rollback()                                                    # 조회만 했으므로 트랜잭션 상태를 남기지 않는다
             session_user = _normalize_user(row[0]) if row and row[0] else ""
             expected = self._expected_user if self._owns_pool else None
             if not session_user:
@@ -929,7 +930,7 @@ class OracleDbSession(QuerySession):
             return
         with self._acquire() as connection:
             if self.read_only:
-                self._begin_read_only(connection)                                                                                        # 이 연결의 트랜잭션을 DB 수준 읽기 전용으로 시작
+                self._begin_read_only(connection)                             # 이 연결의 트랜잭션을 DB 수준 읽기 전용으로 시작
             yield connection
             if commit:
                 try:
@@ -938,7 +939,7 @@ class OracleDbSession(QuerySession):
                     self.query_logger.log_transaction_failure("COMMIT", exc)
                     raise
             elif self.read_only:
-                connection.rollback()                                                                                                    # 읽기 전용 트랜잭션을 끝내고 pool에 반환
+                connection.rollback()                                         # 읽기 전용 트랜잭션을 끝내고 pool에 반환
 
     # region [DB 설명] SET TRANSACTION READ ONLY
     # Oracle 의 SET TRANSACTION 은 트랜잭션의 첫 문장이어야 한다. pool 에서 빌린 연결은 반환 때 rollback 되어
@@ -996,7 +997,7 @@ class OracleDbSession(QuerySession):
         with self._pool_lock:
             if self._pool is pool:
                 self._pool = None
-                self._session_user_verified = False                                                                                      # 다시 만든 pool 은 다시 확인한다
+                self._session_user_verified = False         # 다시 만든 pool 은 다시 확인한다
 
     # ==============================================================
     # with 문 진입: 세션 자신 반환
@@ -1016,7 +1017,7 @@ class OracleDbSession(QuerySession):
     def _log_error(self, event: str, statement_id: str, exc: BaseException) -> None:
         """실패를 ERROR로 남긴다. 파라미터·접속 정보는 넣지 않고 예외 타입과 ORA/DPY 코드만 기록한다."""
         try:
-            from .query_log_config import request_query_suffix                                                                          # 요청 안이면 SEQ·REQUEST_ID 를 붙여 sql 파일 로그와 이어 본다
+            from .query_log_config import request_query_suffix                        # 요청 안이면 SEQ·REQUEST_ID 를 붙여 sql 파일 로그와 이어 본다
             logger.error("ORACLE %s FAILED [%s]: %s %s%s", event, statement_id,
                          type(exc).__name__, oracle_error_code(exc) or "", request_query_suffix("sql", advance=False))
         except Exception:
@@ -1059,7 +1060,7 @@ class OracleDbSession(QuerySession):
         """VECTOR 키를 ``DB_TYPE_VECTOR`` 로 지정한다. 키가 없으면 아무것도 하지 않는다."""
         if not keys:
             return
-        import oracledb                                                                                                                  # 드라이버 상수는 실제 실행 때만 불러온다
+        import oracledb                                                        # 드라이버 상수는 실제 실행 때만 불러온다
 
         cursor.setinputsizes(**{key: oracledb.DB_TYPE_VECTOR for key in keys})
 
@@ -1077,7 +1078,7 @@ class OracleDbSession(QuerySession):
             rendered = render_oracle_sql(sql, log_parameters, 32767)
         else:
             rendered = render_oracle_sql(sql, log_parameters)
-        replay = replay or self.query_logger.log_mode == QueryLogger.REPLAY_MODE                                                         # 파일 replay도 전체 벡터를 사용
+        replay = replay or self.query_logger.log_mode == QueryLogger.REPLAY_MODE   # 파일 replay도 전체 벡터를 사용
         notes = combined_log_notes(self.query_logger, log_view, replay=replay)
         return "\n".join([*notes, rendered]) if notes else rendered
 
@@ -1097,11 +1098,12 @@ class OracleDbSession(QuerySession):
         with self._connection(commit=commit) as connection:
             connected = perf_counter()
             timings["connect_ms"] = (connected - started) * 1000
-            log_view = _log_bind_view(bind)                                                                                              # 로그 전용 사본(array → list). 실행에는 bind 를 그대로 쓴다
+            log_view = _log_bind_view(bind)                                                   # 로그 전용 사본(array → list). 실행에는 bind 를 그대로 쓴다
             self.query_logger.log_query(
                 statement_id, sql, log_view,
                 render_combined=lambda log_parameters: self._render_combined_sql(sql, log_view, log_parameters),
-                render_replay=lambda log_parameters: self._render_combined_sql(sql, log_view, log_parameters, replay=True),
+                render_replay=lambda log_parameters: self._render_combined_sql(sql, log_view, log_parameters,
+                                                                               replay=True),
             )
             fetch_started = perf_counter()
             timings["sql_log_ms"] = (fetch_started - connected) * 1000
