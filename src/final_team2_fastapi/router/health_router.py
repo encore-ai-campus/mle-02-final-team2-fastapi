@@ -1,9 +1,9 @@
-from fastapi import APIRouter                                                               # 라우터
+from fastapi import APIRouter  # 라우터
 
-from final_team2_fastapi import __version__                                                 # 서비스 버전
-from final_team2_fastapi.schemas.health import HealthResponse                               # 응답 모델
+from final_team2_fastapi import __version__                    # 서비스 버전
+from final_team2_fastapi.schemas.health import HealthResponse  # 응답 모델
 
-router = APIRouter(tags=["health"])                                                         # 상태 확인 라우터
+router = APIRouter(tags=["health"])  # 상태 확인 라우터
 
 
 # ==============================================================

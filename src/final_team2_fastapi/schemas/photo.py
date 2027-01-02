@@ -1,13 +1,13 @@
 """사진 읽기 응답 모델."""
 
-from typing import Literal                                                                                            # 정해진 값만 받는 타입
+from typing import Literal  # 정해진 값만 받는 타입
 
-from pydantic import Field                                                                                            # 필드 설명
+from pydantic import Field  # 필드 설명
 
-from final_team2_fastapi.schemas.envelope import CamelModel                                                           # camelCase 직렬화
+from final_team2_fastapi.schemas.envelope import CamelModel  # camelCase 직렬화
 
-PhotoKind = Literal["DOCUMENT", "OBJECT", "UNREADABLE"]                                                               # 설명서·라벨, 물품, 알아볼 수 없음
-FieldName = Literal["productName", "material", "use", "spec", "model"]                                                # 품명, 재질·원재료, 용도, 규격, 모델명
+PhotoKind = Literal["DOCUMENT", "OBJECT", "UNREADABLE"]                 # 설명서·라벨, 물품, 알아볼 수 없음
+FieldName = Literal["productName", "material", "use", "spec", "model"]  # 품명, 재질·원재료, 용도, 규격, 모델명
 
 
 # ==============================================================
