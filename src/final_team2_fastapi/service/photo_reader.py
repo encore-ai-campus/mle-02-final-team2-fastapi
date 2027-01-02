@@ -1,5 +1,6 @@
 """사진 한 장에서 품명·재질·용도 등을 읽는다. 사진은 저장하지 않고 로그에도 남기지 않는다.
 
+거꾸로 찍거나 누운 사진은 글자를 지어내므로, 먼저 글자 방향을 물어 바로 세운 뒤 읽는다.
 모델은 이미지 크기와 관계없이 약 256토큰만 보므로, 전체와 네 조각으로 나눠 보내야 작은 글씨를 읽는다.
 확실히 읽지 못한 항목은 GUESS 로 낮춘다. 토큰 확률을 주는 서버(운영의 8080)에서는 확률로 가리고,
 거절하는 서버(게이트웨이)에서는 조각을 다르게 해 한 번 더 읽어 두 값이 다른 항목을 낮춘다.
@@ -40,6 +41,12 @@ SURE = 0.6                                                                      
 MAX_VALUE = 300                                                                                                       # 항목 하나의 글자 수 상한
 NAMES = ("productName", "material", "use", "spec", "model")                                                           # 항목 순서
 LOGO = "logoName"                                                                                                     # 로고 글씨. 표시사항의 품명이 없을 때만 품명으로 씀 (추정)
+
+TURN_SECONDS = 6                                                                                                      # 방향 확인에 쓰는 시간 상한 (읽는 시간에서 뺌)
+TURNS = {"RIGHT": 90, "DOWN": 180, "LEFT": 270}                                                                       # 글자 윗부분이 향한 쪽 -> 바로 세우는 반시계 회전 각도
+DIRECTION_PROMPT = ("사진 속 글자의 윗부분이 사진의 어느 쪽을 향하는지 답하세요. "
+                    "바로 선 글자면 UP, 거꾸로면 DOWN, 왼쪽으로 누우면 LEFT, 오른쪽으로 누우면 RIGHT.")
+DIRECTION_SCHEMA = {"type": "object", "properties": {"textTop": {"type": "string", "enum": ["UP", *TURNS]}}, "required": ["textTop"]}
 
 _slot = threading.Semaphore(1)                                                                                        # VRAM 여유가 작아 사진은 한 장씩 처리
 _no_logprobs: set[str] = set()                                                                                        # 토큰 확률을 거절한 서버 주소
@@ -129,13 +136,14 @@ def tiles(data: bytes, ratio: float = TILE_RATIO, quality: int = TILE_QUALITY) -
 # ==============================================================
 # GPU 서버에 사진과 지시를 보내고 (JSON 글, 토큰 확률) 을 받음. 확률을 못 받는 서버면 확률은 None
 # ==============================================================
-def ask_model(images: list[bytes], seconds: float = CALL_SECONDS) -> tuple[str, list[dict] | None]:
+def ask_model(images: list[bytes], seconds: float = CALL_SECONDS, prompt: str = PROMPT,
+              schema: dict = SCHEMA) -> tuple[str, list[dict] | None]:
     values = local_settings()                                                                                         # 설정이 없으면 ValueError
     body = {
         "model": values["HYEMI_MODEL"], "temperature": 0, "max_tokens": 900, "chat_template_kwargs": THINKING_OFF,
-        "response_format": {"type": "json_schema", "json_schema": {"name": "photo", "schema": SCHEMA}},
+        "response_format": {"type": "json_schema", "json_schema": {"name": "photo", "schema": schema}},
         "messages": [{"role": "user", "content": [
-            {"type": "text", "text": PROMPT},
+            {"type": "text", "text": prompt},
             *({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(image).decode()}}
               for image in images),
         ]}],
@@ -152,6 +160,45 @@ def ask_model(images: list[bytes], seconds: float = CALL_SECONDS) -> tuple[str, 
     response = httpx.post(url, json=body, headers=headers, timeout=seconds)
     response.raise_for_status()
     return response.json()["choices"][0]["message"]["content"], None
+
+
+# ==============================================================
+# 사진 한 장에서 글자 윗부분이 향한 쪽. UP 이면 바로 선 사진
+# ==============================================================
+def text_top(image: bytes, seconds: float) -> str:
+    return json.loads(ask_model([image], seconds, DIRECTION_PROMPT, DIRECTION_SCHEMA)[0])["textTop"]
+
+
+# ==============================================================
+# UP 이 나올 때까지 답한 방향대로 돌려 바로 세움. 바로 서 있거나, 끝내 UP 이 안 나오거나, 실패하면 원본
+#   거꾸로 선 사진은 옆으로 누웠다고 답하는 일이 잦아, 한 번 돌린 뒤 다시 물어야 바로 섬
+#   UP 이라는 답은 드물게만 틀렸고, 바로 선 사진을 돌린 일은 없었음 (만든 라벨 시험)
+# ==============================================================
+def straighten(data: bytes) -> bytes:
+    started, turned = time.monotonic(), 0
+    try:
+        with Image.open(io.BytesIO(data), formats=["JPEG"]) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+        for _ in range(4):  # 네 방향
+            left = TURN_SECONDS - (time.monotonic() - started)
+            if left <= 0:
+                break
+            current = image.rotate(turned, expand=True)
+            small = current.copy()
+            small.thumbnail((TILE_SIDE, TILE_SIDE))
+            buffer = io.BytesIO()
+            small.save(buffer, "JPEG", quality=SECOND_QUALITY)
+            top = text_top(buffer.getvalue(), left)
+            if top == "UP":
+                if not turned:
+                    return data
+                buffer = io.BytesIO()
+                current.save(buffer, "JPEG", quality=90)
+                return buffer.getvalue()
+            turned = (turned + TURNS[top]) % 360
+    except Exception as error:
+        logger.warning("방향 확인 실패: type=%s", type(error).__name__)
+    return data
 
 
 # ==============================================================
@@ -246,9 +293,9 @@ def doubtful_by_reread(view: TradePhotoView, other: TradePhotoView) -> set[str]:
 # ==============================================================
 # 읽고, 확실하지 않은 항목을 GUESS 로 낮춤. 두 번째 읽기를 못 하면 모두 GUESS
 # ==============================================================
-def read_and_mark(data: bytes, images: list[bytes]) -> TradePhotoView:
+def read_and_mark(data: bytes, images: list[bytes], seconds: float = CALL_SECONDS) -> TradePhotoView:
     started = time.monotonic()
-    text, tokens = ask_model(images)
+    text, tokens = ask_model(images, seconds)
     view = parse(text)
     if not view.fields:
         return view
@@ -256,7 +303,7 @@ def read_and_mark(data: bytes, images: list[bytes]) -> TradePhotoView:
         doubtful = doubtful_by_probability(text, tokens)
     else:
         doubtful = set(NAMES)
-        left = CALL_SECONDS - (time.monotonic() - started)                                                            # 두 번을 합쳐 제한 안에 끝냄
+        left = seconds - (time.monotonic() - started)                                                                 # 두 번을 합쳐 제한 안에 끝냄
         if left >= SECOND_MIN_SECONDS:
             try:
                 again = parse(ask_model(tiles(data, SECOND_RATIO, SECOND_QUALITY), left)[0])
@@ -277,7 +324,10 @@ def read(data: bytes) -> TradePhotoView:
         raise ApiError(429, "BUSY", "처리 중인 사진이 많습니다. 잠시 뒤 다시 시도해 주세요.")
     started = time.monotonic()
     try:
-        view = read_and_mark(data, images)
+        upright = straighten(data)
+        if upright is not data:
+            images = tiles(upright)
+        view = read_and_mark(upright, images, CALL_SECONDS - (time.monotonic() - started))
     except Exception as error:
         logger.error("사진 읽기 실패: type=%s", type(error).__name__)                                                 # 예외 글에는 주소나 내용이 섞일 수 있어 종류만
         raise ApiError(503, "LLM_UNAVAILABLE", "지금 사진을 읽을 수 없습니다. 잠시 뒤 다시 시도해 주세요.") from None

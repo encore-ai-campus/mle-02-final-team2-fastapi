@@ -37,6 +37,14 @@ def client(monkeypatch):
 
 
 # ==============================================================
+# 방향 확인은 따로 시험하므로 항상 바로 선 사진으로 답함
+# ==============================================================
+@pytest.fixture(autouse=True)
+def upright(monkeypatch):
+    monkeypatch.setattr(photo_reader, "text_top", lambda *_: "UP")
+
+
+# ==============================================================
 # 정해진 답을 돌려주는 가짜 모델
 # ==============================================================
 def answer(monkeypatch, kind, *fields):
@@ -188,3 +196,29 @@ def test_logo_alone_is_a_guessed_product_name():
     ("설탕 , 우유,, 설 탕", "설탕, 우유")])
 def test_repeated_ingredients_are_merged_outside_brackets(read, merged):
     assert photo_reader.merge_repeats(read) == merged
+
+
+# ==============================================================
+# 답한 방향대로 돌려 바로 세우고, 못 정하면 원본을 쓰는지
+# ==============================================================
+@pytest.mark.parametrize("answers, size", [
+    (["UP"], (800, 600)),                        # 바로 선 사진은 그대로
+    (["LEFT", "LEFT", "UP"], (800, 600)),        # 거꾸로: 270도씩 두 번
+    (["RIGHT", "UP"], (600, 800)),               # 누운 사진
+    (["LEFT", "LEFT", "LEFT", "LEFT"], (800, 600))])  # UP 이 안 나오면 원본
+def test_photo_is_turned_until_upright(monkeypatch, answers, size):
+    data, left = jpeg(), list(answers)
+    monkeypatch.setattr(photo_reader, "text_top", lambda *_: left.pop(0))
+    assert photo_reader.jpeg_size(photo_reader.straighten(data)) == size and not left
+
+
+# ==============================================================
+# 방향 확인이 실패해도 원본으로 읽는지
+# ==============================================================
+def test_direction_failure_keeps_original(monkeypatch):
+    def broken(*_):
+        raise httpx.ConnectError("x")
+
+    data = jpeg()
+    monkeypatch.setattr(photo_reader, "text_top", broken)
+    assert photo_reader.straighten(data) is data
