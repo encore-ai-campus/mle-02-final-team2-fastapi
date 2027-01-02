@@ -1,19 +1,21 @@
 """OpenAI 옵션의 조건과 상한 시험. 외부 호출은 없다."""
 
-from types import SimpleNamespace                                                                                     # 가짜 객체
+from types import SimpleNamespace  # 가짜 객체
 
-import pytest                                                                                                         # 테스트 도구
-from fastapi.testclient import TestClient                                                                             # 앱 호출
+import pytest                              # 테스트 도구
+from fastapi.testclient import TestClient  # 앱 호출
 
-from final_team2_fastapi.main import app                                                                              # 대상 앱
-from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs                                          # LLM 선택, 엔진, 작업 큐
-from final_team2_fastapi.service.api_error import ApiError                                                            # 코드가 있는 오류
-from final_team2_fastapi.trade.common import openai_usage                                                             # 사용량 집계
-from final_team2_fastapi.trade.engines.simple.service.trade_search_service import TradeSearchService as SimpleSearch  # simple 엔진 검색
-from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider                                       # LLM 설정
-from final_team2_fastapi.trade.engines.simple_project_graph.service.trade_search_service import TradeSearchService    # 기본 엔진 검색
+from final_team2_fastapi.main import app                                         # 대상 앱
+from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs     # LLM 선택, 엔진, 작업 큐
+from final_team2_fastapi.service.api_error import ApiError                       # 코드가 있는 오류
+from final_team2_fastapi.trade.common import openai_usage                        # 사용량 집계
+# simple 엔진 검색
+from final_team2_fastapi.trade.engines.simple.service.trade_search_service import TradeSearchService as SimpleSearch
+from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider  # LLM 설정
+# 기본 엔진 검색
+from final_team2_fastapi.trade.engines.simple_project_graph.service.trade_search_service import TradeSearchService
 
-TOKEN = "test-token-" + "x" * 32                                                                                      # 시험용 내부 토큰
+TOKEN = "test-token-" + "x" * 32  # 시험용 내부 토큰
 
 
 # ==============================================================
@@ -67,9 +69,9 @@ def test_limits_per_member_and_total_without_switching_to_gpu(monkeypatch):
     monkeypatch.setattr(llm_select, "gpu_available", lambda: pytest.fail("GPU 로 바꾸면 안 된다"))
     assert code_of("") == "MEMBER_REQUIRED"
     assert llm_select.choose("M1") == llm_select.choose("M1") == ("openai", False)
-    assert code_of("M1") == "OPENAI_LIMIT"                                                                            # 회원 상한
+    assert code_of("M1") == "OPENAI_LIMIT"                                                   # 회원 상한
     assert llm_select.choose("M2") == ("openai", False)
-    assert code_of("M3") == "OPENAI_LIMIT"                                                                            # 전체 상한
+    assert code_of("M3") == "OPENAI_LIMIT"                                                   # 전체 상한
 
 
 # ==============================================================
@@ -97,16 +99,16 @@ def test_usage_is_kept_in_file_and_shown_with_token_only(monkeypatch, usage_file
     openai_usage.member_id.set("M1")
     openai_usage.record("chat", "answer", "m", 1_000_000, 500_000)
     openai_usage.member_id.set("")
-    assert usage_file.exists()                                                                                        # 재시작해도 남는다
+    assert usage_file.exists()                                                      # 재시작해도 남는다
 
-    local = TestClient(app, client=("127.0.0.1", 50000))                                                              # 같은 장비의 호출자
+    local = TestClient(app, client=("127.0.0.1", 50000))                                           # 같은 장비의 호출자
     url = "/internal/v1/trade/usage"
     assert local.get(url).status_code == 401
     data = local.get(url, headers={"X-Internal-Token": TOKEN}).json()["data"]
     day = data["days"][0]
     assert (day["chatRequests"], day["costUsd"], day["members"][0]["memberId"]) == (1, 2.0, "M1")
 
-    other_server = TestClient(app, client=("203.0.113.5", 50000))                                                     # 다른 장비의 호출자
+    other_server = TestClient(app, client=("203.0.113.5", 50000))                               # 다른 장비의 호출자
     assert other_server.get(url, headers={"X-Internal-Token": TOKEN}).status_code == 200
     assert other_server.get(url).status_code == 401
     assert other_server.get(url, headers={"X-Internal-Token": TOKEN + "x"}).status_code == 401
@@ -130,7 +132,7 @@ def test_broken_usage_file_blocks_openai(monkeypatch, usage_file):
 def test_embedding_limit_keeps_keyword_search(monkeypatch, service):
     monkeypatch.setenv("TRADE_EMBEDDING_MODEL", "openai")
     monkeypatch.setenv("TRADE_OPENAI_EMBED_DAILY_LIMIT", "0")
-    search = object.__new__(service)                                                                                  # 초기화 없이 객체 생성
+    search = object.__new__(service)                                                             # 초기화 없이 객체 생성
     search.client = SimpleNamespace(embeddings=SimpleNamespace(create=lambda **_: pytest.fail("임베딩을 부르면 안 된다")))
     search.repository = SimpleNamespace(search_chunks_by_vector=lambda *_: pytest.fail("벡터 검색을 하면 안 된다"))
     corpus = SimpleNamespace(search_chunks=lambda *_: ["c1"], by_id={"c1": {"chunk_id": "c1"}})
@@ -172,7 +174,8 @@ def test_skipped_embedding_adds_notice(monkeypatch):
 def test_gpu_address_cannot_be_openai(monkeypatch):
     monkeypatch.setenv("HYEMI_API_KEY", "test")
     monkeypatch.setenv("HYEMI_MODEL", "test")
-    for url in ("https://api.openai.com/v1", "https://API.OpenAI.com./v1", "https://x.openai.azure.com", "api.openai.com/v1"):
+    for url in ("https://api.openai.com/v1", "https://API.OpenAI.com./v1", "https://x.openai.azure.com",
+                "api.openai.com/v1"):
         monkeypatch.setenv("HYEMI_BASE_URL", url)
         with pytest.raises(ValueError):
             llm_provider.local_settings()

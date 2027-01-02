@@ -1,8 +1,8 @@
-from fastapi.testclient import TestClient     # 실제 애플리케이션 호출
+from fastapi.testclient import TestClient  # 실제 애플리케이션 호출
 
-from final_team2_fastapi.main import app      # 대상 애플리케이션
+from final_team2_fastapi.main import app  # 대상 애플리케이션
 
-client = TestClient(app)                      # 테스트 클라이언트
+client = TestClient(app)  # 테스트 클라이언트
 
 
 # ==============================================================
