@@ -1,19 +1,19 @@
 """질문 API 시험. 엔진과 LLM 은 가짜로 바꿔 외부 호출(비용)이 없다."""
 
-import json                                                                                                            # 응답 검사
-import time                                                                                                            # 작업 완료 대기
-from pathlib import Path                                                                                               # 명세 파일 경로
+import json               # 응답 검사
+import time               # 작업 완료 대기
+from pathlib import Path  # 명세 파일 경로
 
-import pytest                                                                                                          # 테스트 도구
-from fastapi.testclient import TestClient                                                                              # 앱 호출
+import pytest                              # 테스트 도구
+from fastapi.testclient import TestClient  # 앱 호출
 
-from final_team2_fastapi.main import app                                                                               # 대상 앱
-from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs                                           # LLM 선택, 엔진, 작업 큐
-from final_team2_fastapi.service.api_error import ApiError                                                             # 코드가 있는 오류
+from final_team2_fastapi.main import app                                      # 대상 앱
+from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs  # LLM 선택, 엔진, 작업 큐
+from final_team2_fastapi.service.api_error import ApiError                    # 코드가 있는 오류
 
-TOKEN = "test-token-" + "x" * 32                                                                                       # 시험용 내부 토큰
-HEADERS = {"X-Internal-Token": TOKEN}                                                                                  # 인증 헤더
-JOBS = "/internal/v1/trade/jobs"                                                                                       # 작업 API 경로
+TOKEN = "test-token-" + "x" * 32       # 시험용 내부 토큰
+HEADERS = {"X-Internal-Token": TOKEN}  # 인증 헤더
+JOBS = "/internal/v1/trade/jobs"       # 작업 API 경로
 
 
 # ==============================================================
@@ -22,8 +22,8 @@ JOBS = "/internal/v1/trade/jobs"                                                
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("TRADE_INTERNAL_TOKEN", TOKEN)
-    monkeypatch.setattr(llm_select, "choose", lambda *_: ("local", False))                                             # GPU 확인 없이 local 선택
-    trade_jobs._jobs.clear()                                                                                           # 이전 시험의 작업 제거
+    monkeypatch.setattr(llm_select, "choose", lambda *_: ("local", False))  # GPU 확인 없이 local 선택
+    trade_jobs._jobs.clear()                                                # 이전 시험의 작업 제거
     return TestClient(app, client=("127.0.0.1", 50000))
 
 
@@ -31,7 +31,7 @@ def client(monkeypatch):
 # 작업이 끝날 때까지 조회
 # ==============================================================
 def wait_done(client, job_id):
-    for _ in range(200):                                                                                               # 최대 2초
+    for _ in range(200):                                                       # 최대 2초
         data = client.get(f"{JOBS}/{job_id}", headers=HEADERS).json()["data"]
         if data["jobStatus"] in ("DONE", "FAILED"):
             return data
@@ -49,7 +49,8 @@ def fake_result(question, llm, previous, facts, progress, selected=None):
                                "items": [{"item_id": "I1", "name": "이어폰", "stage": "NATIONAL",
                                           "status": "DONE" if previous else "ASKING"}],
                                "tree": {"nodes": [{"code": "8518", "parent": "85", "component": "I1", "name": "헤드폰"},
-                                                  {"code": "851830", "parent": "8518", "component": "I1", "name": "이어폰"}]}},
+                                                  {"code": "851830", "parent": "8518", "component": "I1",
+                                                   "name": "이어폰"}]}},
             "documents": [{"id": "d1", "kind": "case", "title": "제목", "text": "본문", "locator": "p1"}],
             "national_codes": {"851830": [{"code": "8518300000", "name": "이어폰"}]}}
 
@@ -77,14 +78,14 @@ def test_job_result_and_follow_up(client, monkeypatch):
     assert response.headers["X-Request-Id"] == "abc-1"
     assert response.json()["requestId"] == "abc-1"
 
-    first = wait_done(client, response.json()["data"]["jobId"])                                                        # 첫 질문 결과
+    first = wait_done(client, response.json()["data"]["jobId"])            # 첫 질문 결과
     assert first["progress"] == ["검색"]
     assert first["result"]["needsMoreFacts"] is True
     assert first["result"]["questions"] == [{"id": "q1", "yesFact": "네"}]
     assert first["result"]["nationalCodes"] == [{"hs6": "851830", "codes": [{"code": "8518300000", "name": "이어폰"}]}]
     assert first["result"]["evidence"][0]["text"] == "본문"
 
-    body = {"question": "무선이에요", "previousJobId": first["jobId"]}                                                      # 앞 작업에 대한 답
+    body = {"question": "무선이에요", "previousJobId": first["jobId"]}  # 앞 작업에 대한 답
     second = wait_done(client, client.post(JOBS, json=body, headers=HEADERS).json()["data"]["jobId"])
     assert second["result"]["needsMoreFacts"] is False
 
@@ -121,7 +122,8 @@ def test_errors_hide_details(client, monkeypatch):
 # 출처 조회와 실패 응답 확인
 # ==============================================================
 def test_sources(client, monkeypatch):
-    monkeypatch.setattr(trade_engine, "sources", lambda: [{"key": "k", "title": "t", "provider": None, "url": None, "notice": "n"}])
+    monkeypatch.setattr(trade_engine, "sources", lambda: [{"key": "k", "title": "t", "provider": None, "url": None,
+                                                           "notice": "n"}])
     response = client.get("/internal/v1/trade/sources", headers=HEADERS)
     assert response.json()["data"][0]["notice"] == "n"
 
@@ -162,7 +164,8 @@ def test_follow_up_reaches_engine(monkeypatch, name):
         return {"status": "ANSWERED"}
 
     monkeypatch.setattr(controller, function, fake)
-    previous = {"question": "처음 질문", "choices": {"facts": ["가"]}, "classification": {"items": []}, "search_reuse": {"k": 1}}
+    previous = {"question": "처음 질문", "choices": {"facts": ["가"]}, "classification": {"items": []},
+                "search_reuse": {"k": 1}}
     result = trade_engine.ask("무선이에요", "local", previous, ["가", "나"], print)
     assert result["question"] == seen["question"] == "처음 질문"
     assert seen["choices"]["said"] == "무선이에요"

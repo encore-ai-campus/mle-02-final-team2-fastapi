@@ -1,6 +1,6 @@
-import pytest                                                                                       # 테스트 도구
+import pytest  # 테스트 도구
 
-from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi, kiwi_options                 # Kiwi 설정
+from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi, kiwi_options  # Kiwi 설정
 
 
 # ==============================================================
@@ -17,7 +17,7 @@ def test_default_is_full(monkeypatch):
 def test_lite_turns_off_extra_dictionaries(monkeypatch):
     monkeypatch.setenv("TRADE_KIWI_PROFILE", "lite")
     assert kiwi_options() == {"load_multi_dict": False, "load_typo_dict": False, "num_workers": 1}
-    assert [token.form for token in create_kiwi().tokenize("관세율")]                                  # 형태소가 나오는지
+    assert [token.form for token in create_kiwi().tokenize("관세율")]  # 형태소가 나오는지
 
 
 # ==============================================================

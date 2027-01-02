@@ -1,21 +1,21 @@
 """사진 읽기 API 시험. GPU 서버는 가짜로 바꿔 외부 호출이 없다."""
 
-import io                                                                                                             # 메모리에 JPEG 만들기
-import json                                                                                                           # 가짜 모델 응답
-import logging                                                                                                        # 로그 검사
+import io       # 메모리에 JPEG 만들기
+import json     # 가짜 모델 응답
+import logging  # 로그 검사
 
-import httpx                                                                                                          # 가짜 GPU 서버 응답
-import pytest                                                                                                         # 테스트 도구
-from fastapi.testclient import TestClient                                                                             # 앱 호출
-from PIL import Image                                                                                                 # 시험 이미지
+import httpx                               # 가짜 GPU 서버 응답
+import pytest                              # 테스트 도구
+from fastapi.testclient import TestClient  # 앱 호출
+from PIL import Image                      # 시험 이미지
 
-from final_team2_fastapi.main import app                                                                              # 대상 앱
-from final_team2_fastapi.service import photo_reader                                                                  # 사진 읽기
+from final_team2_fastapi.main import app              # 대상 앱
+from final_team2_fastapi.service import photo_reader  # 사진 읽기
 
-TOKEN = "test-token-" + "x" * 32                                                                                      # 시험용 내부 토큰
-PHOTOS = "/internal/v1/trade/photos"                                                                                  # 사진 API 경로
-HEADERS = {"X-Internal-Token": TOKEN, "Content-Type": "image/jpeg"}                                                   # 인증과 본문 형식
-SECRET = b"PHOTO-CONTENT-MUST-NOT-BE-LOGGED"                                                                          # 로그에 남으면 안 되는 표식
+TOKEN = "test-token-" + "x" * 32                                     # 시험용 내부 토큰
+PHOTOS = "/internal/v1/trade/photos"                                 # 사진 API 경로
+HEADERS = {"X-Internal-Token": TOKEN, "Content-Type": "image/jpeg"}  # 인증과 본문 형식
+SECRET = b"PHOTO-CONTENT-MUST-NOT-BE-LOGGED"                         # 로그에 남으면 안 되는 표식
 
 
 # ==============================================================
@@ -202,10 +202,10 @@ def test_repeated_ingredients_are_merged_outside_brackets(read, merged):
 # 답한 방향대로 돌려 바로 세우고, 못 정하면 원본을 쓰는지
 # ==============================================================
 @pytest.mark.parametrize("answers, size", [
-    (["UP"], (800, 600)),                        # 바로 선 사진은 그대로
-    (["LEFT", "LEFT", "UP"], (800, 600)),        # 거꾸로: 270도씩 두 번
-    (["RIGHT", "UP"], (600, 800)),               # 누운 사진
-    (["LEFT", "LEFT", "LEFT", "LEFT"], (800, 600))])  # UP 이 안 나오면 원본
+    (["UP"], (800, 600)),                                                              # 바로 선 사진은 그대로
+    (["LEFT", "LEFT", "UP"], (800, 600)),                                              # 거꾸로: 270도씩 두 번
+    (["RIGHT", "UP"], (600, 800)),                                                     # 누운 사진
+    (["LEFT", "LEFT", "LEFT", "LEFT"], (800, 600))])                                   # UP 이 안 나오면 원본
 def test_photo_is_turned_until_upright(monkeypatch, answers, size):
     data, left = jpeg(), list(answers)
     monkeypatch.setattr(photo_reader, "text_top", lambda *_: left.pop(0))

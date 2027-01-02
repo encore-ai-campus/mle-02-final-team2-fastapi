@@ -1,6 +1,6 @@
 """번호 고르기 트리와 근거 원문이 응답에 담기는지 확인한다."""
 
-from final_team2_fastapi.service import tariff_view, trade_engine                                                       # 응답 변환
+from final_team2_fastapi.service import tariff_view, trade_engine  # 응답 변환
 
 
 # ==============================================================
@@ -27,11 +27,11 @@ def asking_result():
 # ==============================================================
 def test_tree_starts_at_chapter():
     item = trade_engine.to_view(asking_result()).tree["items"][0]
-    assert [n["code"] for n in item["nodes"]] == ["제85류", "제39류"]                                                       # 호가 나온 순서 유지
+    assert [n["code"] for n in item["nodes"]] == ["제85류", "제39류"]                # 호가 나온 순서 유지
     chapter = item["nodes"][0]
-    assert chapter["label"] and chapter["pick"] == ""                                                                   # 류 이름은 있고 고를 수는 없음
+    assert chapter["label"] and chapter["pick"] == ""                            # 류 이름은 있고 고를 수는 없음
     six = chapter["children"][0]["children"][0]
-    assert six["pick"] == "851830"                                                                                      # 소호는 고를 수 있음
+    assert six["pick"] == "851830"                                               # 소호는 고를 수 있음
     assert [n["pick"] for n in six["children"]] == ["8518301000", "8518309000"]
 
 

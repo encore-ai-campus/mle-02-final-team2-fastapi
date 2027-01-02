@@ -1,14 +1,14 @@
 """새해 세율 자료가 없을 때 이전 연도 자료를 쓰는지. 외부 호출은 없다."""
 
-import importlib                                                                                                   # 엔진 모듈 동적 import
-from types import SimpleNamespace                                                                                  # 가짜 저장소
+import importlib                   # 엔진 모듈 동적 import
+from types import SimpleNamespace  # 가짜 저장소
 
-import pytest                                                                                                      # 테스트 도구
+import pytest  # 테스트 도구
 
-from final_team2_fastapi.trade.engines.simple_project_graph.service.data_usage_service import (                    # 세율 사용 정책
+from final_team2_fastapi.trade.engines.simple_project_graph.service.data_usage_service import (  # 세율 사용 정책
     DataUsagePolicy, read_with_fallback)
 
-ENGINES = ["simple", "simple_graph", "simple_project", "simple_project_graph"]                                     # 네 엔진
+ENGINES = ["simple", "simple_graph", "simple_project", "simple_project_graph"]  # 네 엔진
 
 
 # ==============================================================
@@ -45,7 +45,7 @@ def test_new_year_data_turns_fallback_off():
 # 이전 연도 말일로 읽고 표시하는지
 # ==============================================================
 def test_rows_are_read_at_year_end_and_marked():
-    asked = []                                                                                                     # 읽기 호출 기록
+    asked = []                                    # 읽기 호출 기록
 
     # ==============================================================
     # 호출 조건을 기록하는 가짜 읽기 함수
@@ -69,7 +69,7 @@ def test_every_engine_reads_with_fallback(engine):
     asked = []
     search.repository = SimpleNamespace(tariff_artifacts=lambda codes: {code: ["A2026"] for code in codes},
                                         rates_for=lambda *args: asked.append(args[3]) or {})
-    search._policy = policy("2026")                                                                                # policy 속성이 읽는 값
+    search._policy = policy("2026")                                                           # policy 속성이 읽는 값
     search._last_rates = None
     search._plan_artifacts = {}
     search.read_rates(["KOR"], ["850760"], "20270101")
