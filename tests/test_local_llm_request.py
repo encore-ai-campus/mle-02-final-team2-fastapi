@@ -8,7 +8,7 @@ import pytest                                                    # 테스트 도
 from langchain_core.messages import HumanMessage, SystemMessage  # LangChain 메시지
 from pydantic import BaseModel, Field                            # 구조화 출력 모델
 
-from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider  # LLM 설정 모듈
+from final_team2_fastapi.trade.core import llm_provider  # LLM 설정 모듈
 
 
 # ==============================================================

@@ -57,11 +57,11 @@ def client() -> ModuleType | None:
                                 "MLFLOW_DISABLE_TELEMETRY": "true", "MLFLOW_DISABLE_AGENT_HINT": "1"}.items():
                 os.environ.setdefault(name, value)
             try:
-                if not os.getenv("MLFLOW_TRACKING_URI"):      # 주소가 없으면 PC 안 파일에 쓰지 않고 끔
+                if not os.getenv("MLFLOW_TRACKING_URI"):                # 주소가 없으면 PC 안 파일에 쓰지 않고 끔
                     raise LookupError("MLFLOW_TRACKING_URI")
-                from . import safe_mlflow                     # 켰을 때만 불러옴
+                from final_team2_fastapi.trade.core import safe_mlflow  # 켰을 때만 불러옴
 
-                mlflow = safe_mlflow.install(Path(__file__).resolve().parents[5], "trade")
+                mlflow = safe_mlflow.install(Path(__file__).resolve().parents[4], "trade")
                 mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", EXPERIMENT))
                 _client = mlflow
             except Exception as error:

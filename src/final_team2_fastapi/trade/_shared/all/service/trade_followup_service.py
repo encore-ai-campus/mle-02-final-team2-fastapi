@@ -9,9 +9,9 @@ import re
 
 from pydantic import BaseModel
 
-from ..model.classification_state_model import ClassificationCase
-from ..model.rule_model import ChoiceAnswers
-from .hs_code_util import masked_code
+from final_team2_fastapi.trade.core.model.classification_state_model import ClassificationCase
+from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers
+from final_team2_fastapi.trade.core.service.hs_code_util import masked_code
 from .question_analysis_service import ask_structured
 from .trade_candidate_tree_service import branch_context, unknown_numbers, with_history
 from .trade_form_reference_service import korean_rate_rows

@@ -247,7 +247,6 @@ git switch -c restore-engines engines-4-archive
 |---|---|---|
 | `all/` | 2종 모두 | 분류 단계, 트리, LLM 접속, 실행 추적 |
 | `project/` | `simple_project`, `simple_project_graph` | 검사를 포함한 분석·검색·근거 등급, 안전 검사 |
-| `graph_basic_graph/` | `simple_project_graph` | 그래프 자료형 |
 
 `_shared` 안에서 자주 보게 되는 주요 파일은 아래와 같습니다.
 
@@ -255,7 +254,7 @@ git switch -c restore-engines engines-4-archive
 |---|---|
 | `all/service/trade_classification_stage_service.py` | 류 → 호 → 소호 → 10자리 단계 전환을 정합니다 |
 | `all/service/trade_candidate_tree_service.py` | 번호 고르기 트리를 만듭니다 |
-| `all/llm_provider.py` | 답변 LLM 접속 설정입니다 |
+| `../core/llm_provider.py` | 답변 LLM 접속 설정입니다 |
 | `project/service/trade_guard_service.py` | 질문·자료·답변의 안전 검사를 합니다 |
 
 **다른 폴더와의 연결:** 각 엔진이 자기 폴더에 없는 모듈을 여기에서 찾습니다. 그래서 `_shared` 의 파일을 고치면 그 파일을 쓰는 모든 엔진이 바뀝니다. 요청은 엔진이 해당 단계에 이르렀을 때 이 코드를 지납니다.

@@ -22,8 +22,8 @@ from .trade_classification_service import check_stance_wording, judge           
 from .trade_answer_service import CITATION, DATE, DIRECT_NOTICE, WITHHOLD_MARK, check_answer, long_codes
 from ..model.agent_state_model import DataRestriction, TradeState, VerificationReport  # State·제한·검증 판정 자료형
 from .trade_classification_stage_service import current_code                           # 선정한 번호 자릿수
-from ..model.evidence_model import EvidenceDocument                                    # 근거 문서 자료형
-from ..model.search_model import HsCandidate                                           # 구성품별 HS 후보 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import EvidenceDocument       # 근거 문서 자료형
+from final_team2_fastapi.trade.core.model.search_model import HsCandidate              # 구성품별 HS 후보 자료형
 from .. import detail_log                                                              # 판정 결과 상세 로그(켠 경우에만)
 
 logger = logging.getLogger(__name__)  # 검증 결과를 해당 Service의 로그 범주로 구분

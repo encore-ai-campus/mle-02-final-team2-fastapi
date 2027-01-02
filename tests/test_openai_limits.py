@@ -5,13 +5,14 @@ from types import SimpleNamespace  # 가짜 객체
 import pytest                              # 테스트 도구
 from fastapi.testclient import TestClient  # 앱 호출
 
-from final_team2_fastapi.main import app                                         # 대상 앱
-from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs     # LLM 선택, 엔진, 작업 큐
-from final_team2_fastapi.service.api_error import ApiError                       # 코드가 있는 오류
-from final_team2_fastapi.trade.common import openai_usage                        # 사용량 집계
+from final_team2_fastapi.main import app                                                     # 대상 앱
+from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs                 # LLM 선택, 엔진, 작업 큐
+from final_team2_fastapi.service.api_error import ApiError                                   # 코드가 있는 오류
+from final_team2_fastapi.trade.common import openai_usage                                    # 사용량 집계
 # Oracle 엔진 검색
-from final_team2_fastapi.trade.engines.simple_project.service.trade_search_service import TradeSearchService as OracleSearch
-from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider  # LLM 설정
+from final_team2_fastapi.trade.engines.simple_project.service.trade_search_service import (
+    TradeSearchService as OracleSearch)
+from final_team2_fastapi.trade.core import llm_provider                                      # LLM 설정
 # 기본 엔진 검색
 from final_team2_fastapi.trade.engines.simple_project_graph.service.trade_search_service import TradeSearchService
 

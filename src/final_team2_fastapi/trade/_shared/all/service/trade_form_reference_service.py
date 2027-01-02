@@ -7,8 +7,8 @@
 import logging                   # 조회 실패는 종류만 남김
 from functools import lru_cache  # 같은 프로세스에서 한 번만 읽음
 
-from final_team2_fastapi.trade.core.engine import current  # 실행 중인 엔진
-from .hs_code_util import normalize_code                   # 번호를 숫자만 남김
+from final_team2_fastapi.trade.core.engine import current                       # 실행 중인 엔진
+from final_team2_fastapi.trade.core.service.hs_code_util import normalize_code  # 번호를 숫자만 남김
 
 RULE_KIND = "CLASSIFICATION_RULE"                            # 통칙·부와 류의 주 원문
 CLIP_URL = "https://unipass.customs.go.kr/clip/hsinfosrch/"  # 관세법령정보포털 품목 조회

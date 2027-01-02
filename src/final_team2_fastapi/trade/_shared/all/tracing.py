@@ -18,7 +18,7 @@ from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPat
 
 from final_team2_fastapi.trade.common.query_logger import QueryLogger  # 쿼리 로그와 같은 민감 키 목록
 
-from . import mlflow_trace                                        # MLflow 에도 같은 구간을 기록 (따로 켜고 끔)
+from final_team2_fastapi.trade.core import mlflow_trace           # MLflow 에도 같은 구간을 기록 (따로 켜고 끔)
 from .detail_log import begin as detail_begin, end as detail_end  # 상세 로그의 실행 경계 기록
 from .config import PROJECT_ROOT                                  # .env 위치 계산
 

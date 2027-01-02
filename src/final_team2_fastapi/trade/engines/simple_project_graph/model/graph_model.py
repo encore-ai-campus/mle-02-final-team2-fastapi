@@ -2,7 +2,7 @@
 
 from typing import Literal, NotRequired, TypedDict  # TypedDict 선언·선택 키·고정 문자열
 
-from .evidence_model import CaseDocument  # 근거 문서 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import CaseDocument  # 근거 문서 자료형
 
 
 # ==============================================================

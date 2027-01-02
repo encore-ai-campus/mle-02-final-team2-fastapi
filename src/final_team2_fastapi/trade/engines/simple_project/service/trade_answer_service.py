@@ -12,16 +12,16 @@ import re  # 인용 ID·세율·HS 번호 추출
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage  # 지시문과 근거·질문을 서로 다른 메시지 역할로 전달
 from openai import OpenAI                                                     # 요청과 함께 조립된 모델 Client의 타입
 
-from .question_analysis_service import create_chat_model                         # 같은 모델 설정으로 채팅 호출 생성
-from .trade_classification_service import ClassificationJudgment, judgment_text  # 답변 입력에 붙일 판단 조건
-from ..model.agent_state_model import QuestionReference                          # 기준일 정보 자료형
-from ..model.evidence_model import EvidenceDocument                              # 근거 문서 자료형
-from ..model.search_model import HsCandidate                                     # 구성품별 HS 후보 자료형
-from ..repository.trade_repository import date_text                              # 근거에 포함할 Oracle 날짜·세율 값을 표시 형식으로 변환
-from ..model.rule_model import RulePath                                          # 규정 단계 결과
-from .trade_rule_navigation_service import TURN_HEADER, rule_path_text           # 답변 입력에 붙일 [규정 단계] 문단
+from .question_analysis_service import create_chat_model                                        # 같은 모델 설정으로 채팅 호출 생성
+from .trade_classification_service import ClassificationJudgment, judgment_text                 # 답변 입력에 붙일 판단 조건
+from ..model.agent_state_model import QuestionReference                                         # 기준일 정보 자료형
+from final_team2_fastapi.trade.core.model.evidence_model import EvidenceDocument                # 근거 문서 자료형
+from final_team2_fastapi.trade.core.model.search_model import HsCandidate                       # 구성품별 HS 후보 자료형
+from ..repository.trade_repository import date_text                                             # 근거에 포함할 Oracle 날짜·세율 값을 표시 형식으로 변환
+from final_team2_fastapi.trade.core.model.rule_model import RulePath                            # 규정 단계 결과
+from .trade_rule_navigation_service import TURN_HEADER, rule_path_text                          # 답변 입력에 붙일 [규정 단계] 문단
 from .trade_classification_stage_service import case_text
-from ..model.classification_state_model import ClassificationCase
+from final_team2_fastapi.trade.core.model.classification_state_model import ClassificationCase
 
 CITATION = re.compile(r"(?:CASE:\d+|RULE:\d+|TARIFF:[A-Z]+:\d{6})")                                # 답변에서 실제 근거 문서 ID 표기만 식별
 PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|％|퍼센트)")                                             # 숫자 세율 표현을 캡처해 근거와 대조

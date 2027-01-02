@@ -27,13 +27,14 @@ from nemoguardrails.rails.llm.options import RailsResult, RailStatus, RailType  
 
 from final_team2_fastapi.trade.common.background_loop import run_in_background_loop  # 전용 이벤트 루프에서 실행
 
-from .. import detail_log                                                                     # 차단 원인·검사 원문 상세 로그(켠 경우에만)
-from ..llm_provider import LOCAL_ANSWER_TOKENS, THINKING_OFF, is_local_guard, local_settings
+from .. import detail_log                                                 # 차단 원인·검사 원문 상세 로그(켠 경우에만)
+from final_team2_fastapi.trade.core.llm_provider import (LOCAL_ANSWER_TOKENS, THINKING_OFF, is_local_guard,
+                                                         local_settings)
 from final_team2_fastapi.trade.common import openai_usage
-from ..tracing import note_span, traced                                                       # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
-from ..performance import add_guard                                                           # 요청 성능 기록에 Guardrails 검사 결과를 추가
-from ..model.agent_state_model import GuardResult                                             # Guardrails 판정 자료형
-from .question_analysis_service import introduced_goods                                       # 물품을 밝히고 번호를 물은 질문인지
+from ..tracing import note_span, traced                                   # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
+from ..performance import add_guard                                       # 요청 성능 기록에 Guardrails 검사 결과를 추가
+from ..model.agent_state_model import GuardResult                         # Guardrails 판정 자료형
+from .question_analysis_service import introduced_goods                   # 물품을 밝히고 번호를 물은 질문인지
 
 logger = logging.getLogger(__name__)  # 모듈 단위로 Guardrails 처리 상태와 실패를 기록
 

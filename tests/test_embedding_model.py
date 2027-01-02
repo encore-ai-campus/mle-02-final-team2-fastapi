@@ -130,8 +130,8 @@ def test_cypher_takes_the_index_as_parameter(engine):
 # 자체 LLM 모델 생성에 OpenAI 키가 필요 없는지
 # ==============================================================
 def test_local_chat_model_needs_no_openai_key(monkeypatch):
-    import final_team2_fastapi.trade.engines.simple_project_graph                    # noqa: F401  공용 모듈 경로 등록
-    from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider
+    import final_team2_fastapi.trade.engines.simple_project_graph  # noqa: F401  공용 모듈 경로 등록
+    from final_team2_fastapi.trade.core import llm_provider
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)              # OpenAI 키 없는 상태
     monkeypatch.setattr(llm_provider, "local_settings",

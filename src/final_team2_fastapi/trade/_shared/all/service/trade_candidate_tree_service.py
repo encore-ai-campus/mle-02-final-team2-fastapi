@@ -17,21 +17,23 @@ from contextvars import copy_context
 from pydantic import BaseModel, Field
 
 from ..config import RULE_MAX_CHAPTERS
-from ..llm_provider import is_local_answer
-from ..model.candidate_tree_model import CandidateTree, TreeNode, TreeQuestion
-from ..model.classification_state_model import STAGE_LABELS, ClassificationCase, ItemState, StageCondition
-from ..model.hs_chapter_model import CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter
-from ..model.rule_model import asks_legal_judgment
+from final_team2_fastapi.trade.core.llm_provider import is_local_answer
+from final_team2_fastapi.trade.core.model.candidate_tree_model import CandidateTree, TreeNode, TreeQuestion
+from final_team2_fastapi.trade.core.model.classification_state_model import (STAGE_LABELS, ClassificationCase,
+                                                                             ItemState, StageCondition)
+from final_team2_fastapi.trade.core.model.hs_chapter_model import CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter
+from final_team2_fastapi.trade.core.model.rule_model import asks_legal_judgment
 from ..detail_log import write
-from .trade_classification_service import RULE_UNIT                                        # 통칙 단위 이름
-from .goods_description_service import LEGAL, describe, either, left_out, path_conditions
-from .hs_code_util import masked_code
+from .trade_classification_service import RULE_UNIT                                                # 통칙 단위 이름
+from final_team2_fastapi.trade.core.service.goods_description_service import (LEGAL, describe, either, left_out,
+                                                                              path_conditions)
+from final_team2_fastapi.trade.core.service.hs_code_util import masked_code
 from .question_analysis_service import QuestionAnalysis, ask_structured
-from .trade_classification_lock_service import asked_before
+from final_team2_fastapi.trade.core.service.trade_classification_lock_service import asked_before
 from .trade_classification_stage_service import HOLD_TEXTS, quote_in
-from .trade_form_basis_service import Level, apply_answers, build_levels
+from final_team2_fastapi.trade.core.service.trade_form_basis_service import Level, apply_answers, build_levels
 from .trade_form_reference_service import spec_names, standard_items
-from .trade_rate_guide_service import asks_other_fta
+from final_team2_fastapi.trade.core.service.trade_rate_guide_service import asks_other_fta
 from .trade_rule_navigation_service import (FACTS_HEADER, STEP_PROMPT, UNKNOWN_HEADER, ChapterSelection, HeadingPick,
                                             NoteCheck,
                                             RuleNavigator, chapter_row, fact_source, split_facts, squash)

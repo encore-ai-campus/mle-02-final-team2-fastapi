@@ -90,27 +90,27 @@ def check_selection(previous: dict, selected: dict[str, str]) -> None:
 def ask(question: str, llm: str, previous: dict | None, facts: list[str], progress,
         selected: dict[str, str] | None = None) -> dict:
     """previous: 앞 작업의 엔진 결과. 있으면 question 은 되묻기에 대한 답이다."""
-    controller, name = _controller()                                                              # 사용할 controller 와 엔진 이름
-    provider = importlib.import_module(f"final_team2_fastapi.trade.engines.{name}.llm_provider")  # 엔진의 LLM 선택 모듈
-    provider.answer_llm.set(llm)                                                                  # 이번 작업에 쓸 LLM 지정
+    controller, name = _controller()                                                   # 사용할 controller 와 엔진 이름
+    provider = importlib.import_module("final_team2_fastapi.trade.core.llm_provider")  # 엔진의 LLM 선택 모듈
+    provider.answer_llm.set(llm)                                                       # 이번 작업에 쓸 LLM 지정
     # 엔진 종류별 질문 함수
     answer = getattr(controller, "answer_trade_graph_question" if name.endswith("graph") else "answer_trade_question")
-    options: dict[str, Any] = {"progress": progress}                                              # 진행 상황 callback
-    if previous:                                                                                  # 이어서 답하는 경우
-        stage = importlib.import_module(                                                          # 상담 상태를 다루는 모듈
+    options: dict[str, Any] = {"progress": progress}                                   # 진행 상황 callback
+    if previous:                                                                       # 이어서 답하는 경우
+        stage = importlib.import_module(                                               # 상담 상태를 다루는 모듈
             f"final_team2_fastapi.trade.engines.{name}.service.trade_classification_stage_service")
-        choices = dict(previous.get("choices") or {})                                             # 앞 차례의 선택 상태 사본
-        choices["facts"] = list(dict.fromkeys([*choices.get("facts", []), *facts]))               # 확인한 사실 누적 (중복 제거)
-        case = previous.get("classification")                                                     # 앞 분류 상태
-        if selected:                                                                              # 고른 번호를 트리에 적으면 엔진이 다시 찾지 않고 그 번호를 검토한다
-            case = case | {"tree": case["tree"] | {"selected": selected}}                         # 고른 번호를 트리에 기록
-        options["choices"] = stage.answer_choices(case, choices, said=question)                   # 이번 답을 반영한 선택 상태
-        question = previous["question"]                                                           # 검색은 처음 질문으로 유지
-        if "reuse" in inspect.signature(answer).parameters:                                       # 검색 재사용을 지원하는 엔진만
-            options["reuse"] = previous.get("search_reuse")                                       # 앞 검색 결과 전달
+        choices = dict(previous.get("choices") or {})                                  # 앞 차례의 선택 상태 사본
+        choices["facts"] = list(dict.fromkeys([*choices.get("facts", []), *facts]))    # 확인한 사실 누적 (중복 제거)
+        case = previous.get("classification")                                          # 앞 분류 상태
+        if selected:                                                                   # 고른 번호를 트리에 적으면 엔진이 다시 찾지 않고 그 번호를 검토한다
+            case = case | {"tree": case["tree"] | {"selected": selected}}              # 고른 번호를 트리에 기록
+        options["choices"] = stage.answer_choices(case, choices, said=question)        # 이번 답을 반영한 선택 상태
+        question = previous["question"]                                                # 검색은 처음 질문으로 유지
+        if "reuse" in inspect.signature(answer).parameters:                            # 검색 재사용을 지원하는 엔진만
+            options["reuse"] = previous.get("search_reuse")                            # 앞 검색 결과 전달
     with _engine().use():
-        result = answer(question, **options)                                                      # 엔진 실행
-    return dict(result) | {"question": question}                                                  # 결과에 질문을 함께 보관
+        result = answer(question, **options)                                           # 엔진 실행
+    return dict(result) | {"question": question}                                       # 결과에 질문을 함께 보관
 
 
 # ==============================================================
@@ -122,7 +122,8 @@ def _tree(case: dict) -> dict | None:
         return None
     base = f"final_team2_fastapi.trade.engines.{engine_name()}"                                # 설정한 엔진의 모듈 경로
     builder = importlib.import_module(f"{base}.service.trade_candidate_tree_service")          # 화면용 트리 생성
-    chapters = importlib.import_module(f"{base}.model.hs_chapter_model").CHAPTER_NAMES         # {류 2자리: 류 이름}
+    # {류 2자리: 류 이름}
+    chapters = importlib.import_module("final_team2_fastapi.trade.core.model.hs_chapter_model").CHAPTER_NAMES
     with _engine().use():
         view = builder.hierarchy(case, {"questions": []} | tree, tree.get("selected") or {})   # 물품별 호 아래 계층
     for item in view["items"]:                                                                 # 호를 류 아래로 묶음

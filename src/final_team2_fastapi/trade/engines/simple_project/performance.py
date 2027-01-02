@@ -26,7 +26,7 @@ from final_team2_fastapi.trade.common.query_log_config import (RequestLog, SQL_L
                                                                detach_query_log_handlers, format_request_start,
                                                                format_request_summary)
 
-from . import mlflow_trace
+from final_team2_fastapi.trade.core import mlflow_trace
 from .config import LOG_MODULE, error_log_path, log_day_dir, performance_log_path, sql_log_path
 
 logger = logging.getLogger(__name__)
