@@ -24,8 +24,8 @@ import logging
 from typing import Any, ClassVar
 from unicodedata import combining, east_asian_width
 
-LOG_DIVIDER = "=" * 72                                                                                                           # SQL/Cypher 본문 위아래에 표시할 구분선
-MASKED_VALUE = "<MASKED>"                                                                                                        # 민감한 키의 로그 표시값
+LOG_DIVIDER = "=" * 72     # SQL/Cypher 본문 위아래에 표시할 구분선
+MASKED_VALUE = "<MASKED>"  # 민감한 키의 로그 표시값
 
 # 민감한 파라미터 키. 비교 시 소문자로 바꾸고 영숫자 외 문자를 제거한다.
 # 6자 이상 항목은 접미사 일치(db_password 등)도 마스킹하고, 짧은 항목은 완전 일치만 본다.
@@ -77,7 +77,7 @@ def parse_json_vector(value: Any, min_length: int) -> list | None:
         return None
     try:
         parsed = json.loads(value)
-    except ValueError:                                                                                                           # JSON 이 아니면 일반 문자열
+    except ValueError:                                                  # JSON 이 아니면 일반 문자열
         return None
     return parsed if is_numeric_sequence(parsed, min_length) else None
 
@@ -114,13 +114,13 @@ class QueryLogger:
     # Java의 `Function<Object, String>` 같은 함수형 인터페이스를 전달하는 것과 비슷하다.
     # endregion
 
-    LOG_MODES: ClassVar[tuple[str, ...]] = ("combined", "separate", "none")                                                      # 허용하는 로그 모드
-    REPLAY_MODE: ClassVar[str] = "replay"                                                                                        # 재실행용 결합 SQL 모드 (allow_replay 세션만)
-    RESULT_LOG_COLUMN_WIDTH: ClassVar[int] = 40                                                                                  # 표의 컬럼별 최대 표시 폭
-    VECTOR_LOG_PREVIEW_COUNT: ClassVar[int] = 6                                                                                  # 로그에 표시할 벡터 앞부분 값 개수
-    VECTOR_LOG_SEQUENCE_MIN_LENGTH: ClassVar[int] = 32                                                                           # 숫자 시퀀스를 벡터로 취급할 최소 길이
-    BATCH_LOG_LIMIT: ClassVar[int] = 100                                                                                         # 배치 로그에 표시할 최대 파라미터 건수
-    DEFAULT_SENSITIVE_KEYS: ClassVar[tuple[str, ...]] = DEFAULT_SENSITIVE_KEYS                                                   # 권장 마스킹 키 목록
+    LOG_MODES: ClassVar[tuple[str, ...]] = ("combined", "separate", "none")     # 허용하는 로그 모드
+    REPLAY_MODE: ClassVar[str] = "replay"                                       # 재실행용 결합 SQL 모드 (allow_replay 세션만)
+    RESULT_LOG_COLUMN_WIDTH: ClassVar[int] = 40                                 # 표의 컬럼별 최대 표시 폭
+    VECTOR_LOG_PREVIEW_COUNT: ClassVar[int] = 6                                 # 로그에 표시할 벡터 앞부분 값 개수
+    VECTOR_LOG_SEQUENCE_MIN_LENGTH: ClassVar[int] = 32                          # 숫자 시퀀스를 벡터로 취급할 최소 길이
+    BATCH_LOG_LIMIT: ClassVar[int] = 100                                        # 배치 로그에 표시할 최대 파라미터 건수
+    DEFAULT_SENSITIVE_KEYS: ClassVar[tuple[str, ...]] = DEFAULT_SENSITIVE_KEYS  # 권장 마스킹 키 목록
 
     # ==============================================================
     # 로그 설정을 검증해 보관
@@ -150,8 +150,8 @@ class QueryLogger:
         self.combined_params_line = combined_params_line
         self.allow_replay = allow_replay
         self.sensitive_keys = sensitive_keys
-        self.log_mode = log_mode                                                                                                 # setter에서 검증
-        self.result_log_limit = result_log_limit                                                                                 # setter에서 검증
+        self.log_mode = log_mode                                                          # setter에서 검증
+        self.result_log_limit = result_log_limit                                          # setter에서 검증
         self.result_log = result_log
 
     #=========================================================
@@ -355,7 +355,8 @@ class QueryLogger:
             try:
                 rendered_file = (render_replay or render_combined)(self.mask(parameters or {}))
                 self.logger.info("%s", rendered_file, extra={"sql_file_replay": True, "sql_statement_id": statement_id,
-                                                              "sql_request_suffix": request_query_suffix("sql", advance=True)})
+                                                             "sql_request_suffix": request_query_suffix("sql",
+                                                                                                        advance=True)})
             except Exception as exc:
                 self.logger.warning("SQL 파일 로그 렌더링 실패 [%s]: %s", statement_id, type(exc).__name__)
         if log_mode == "none":
@@ -566,7 +567,7 @@ class QueryLogger:
                 rows = result
             else:
                 if log_scalar:
-                    self.logger.info("RESULT DATA [%s] %r", statement_id, result)                                                # rowcount 등 스칼라 반환값
+                    self.logger.info("RESULT DATA [%s] %r", statement_id, result)  # rowcount 등 스칼라 반환값
                 return
             if not rows:
                 self.logger.info("RESULT DATA [%s] no rows", statement_id)
