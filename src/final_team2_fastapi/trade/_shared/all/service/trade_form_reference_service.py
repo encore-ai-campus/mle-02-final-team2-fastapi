@@ -7,7 +7,7 @@
 import logging                   # 조회 실패는 종류만 남김
 from functools import lru_cache  # 같은 프로세스에서 한 번만 읽음
 
-from ..repository.trade_repository import TradeRepository  # 이 패키지의 읽기 전용 조회
+from final_team2_fastapi.trade.core.engine import current  # 실행 중인 엔진
 from .hs_code_util import normalize_code                   # 번호를 숫자만 남김
 
 RULE_KIND = "CLASSIFICATION_RULE"                            # 통칙·부와 류의 주 원문
@@ -43,8 +43,8 @@ def clip_links(code: str, year: int) -> dict[str, str]:
 # 규정 청크·6자리 품명·변경고시 결정. 처음 한 번만 읽음 (실패하면 캐시하지 않고 다음에 다시 시도)
 # ==============================================================
 @lru_cache(maxsize=1)
-def load_all() -> dict:
-    repository = TradeRepository()
+def load_all(engine: str) -> dict:
+    repository = current().repository()
 
     try:
         policy = repository.load_policy()
@@ -68,6 +68,7 @@ def load_all() -> dict:
 #   반환: {notes: [{unit, text, url}], cases: [근거 문서], edition, english}
 # ==============================================================
 def load_reference(units: list[str], hs6: str) -> dict | None:
+    current()                                                                             # 엔진이 빠지면 빈 값으로 넘기지 않고 실패
     try:
         return read_reference(units, hs6)
     except Exception as error:                                                            # DB 연결·권한 문제여도 화면은 계속 보여 줌
@@ -79,7 +80,7 @@ def load_reference(units: list[str], hs6: str) -> dict | None:
 # 실패를 구분해야 하는 화면은 예외를 그대로 받는 이 함수를 씀
 # ==============================================================
 def read_reference(units: list[str], hs6: str) -> dict:
-    found: dict = load_all()
+    found: dict = load_all(current().name)
     notes: list[dict] = []
 
     for unit in units:
@@ -105,8 +106,8 @@ STANDARD_SOURCE = "관세청, 관세청 표준품명 20260101, 공공데이터�
 # 표준 품명·규격을 DB 에서 조회 (결과 캐시)
 # ==============================================================
 @lru_cache(maxsize=256)
-def read_standard_items(code: str) -> tuple[dict, ...]:
-    repository = TradeRepository()
+def read_standard_items(engine: str, code: str) -> tuple[dict, ...]:
+    repository = current().repository()
 
     try:
         lines: list[dict] = repository.standard_item_lines(repository.load_policy(), code)
@@ -131,8 +132,9 @@ def read_standard_items(code: str) -> tuple[dict, ...]:
 def standard_items(code: str) -> list[dict]:
     if len(code) != 10:
         return []
+    engine = current().name                                                           # 빠지면 바로 실패
     try:
-        return list(read_standard_items(code))
+        return list(read_standard_items(engine, code))
     except Exception as error:                                                        # DB 연결·권한 문제여도 상담은 계속함
         logging.getLogger(__name__).warning("표준품명을 읽지 못함: %s", type(error).__name__)
         return []
@@ -143,8 +145,8 @@ def standard_items(code: str) -> list[dict]:
 #   반환: 관세율 근거 문서의 세율 행. 10자리면 그 번호의 행만. 자료가 없거나 읽지 못하면 빈 목록
 # ==============================================================
 @lru_cache(maxsize=256)
-def read_korean_rates(code: str) -> tuple[dict, ...]:
-    repository = TradeRepository()
+def read_korean_rates(engine: str, code: str) -> tuple[dict, ...]:
+    repository = current().repository()
 
     try:
         document: dict | None = repository.tariff_document("KOR", code[:6], "",
@@ -162,8 +164,9 @@ def read_korean_rates(code: str) -> tuple[dict, ...]:
 def korean_rate_rows(code: str) -> list[dict]:
     if len(code) < 6:
         return []
+    engine = current().name                                                          # 빠지면 바로 실패
     try:
-        return list(read_korean_rates(code))
+        return list(read_korean_rates(engine, code))
     except Exception as error:                                                       # DB 연결·권한 문제여도 화면은 계속 보여 줌
         logging.getLogger(__name__).warning("관세율을 읽지 못함: %s", type(error).__name__)
         return []

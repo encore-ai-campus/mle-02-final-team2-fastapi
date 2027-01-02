@@ -10,6 +10,8 @@ from types import SimpleNamespace  # 가짜 저장소
 
 import pytest  # 테스트 도구
 
+from final_team2_fastapi.trade.core.engine import Engine, current  # 실행 중인 엔진
+
 ROOT = Path(__file__).resolve().parents[1]            # 저장소 루트
 ENGINES = ("simple_project", "simple_project_graph")
 
@@ -68,37 +70,67 @@ def test_trace_identity(engine, name, mode):
 
 
 # ==============================================================
-# 시험 앞뒤로 캐시를 비움. 두 엔진 사이에서는 비우지 않아야 공유를 잡아낼 수 있다
+# 합친 뒤와 같은 조건으로 시험: 두 엔진이 모듈 하나를 번갈아 씀. 캐시 키에 엔진이 없으면 섞임
 # ==============================================================
 @pytest.fixture
-def empty_caches():
+def shared_modules():
+    search = engine_module("simple_project", "service.trade_search_service")
+    reference = engine_module("simple_project", "service.trade_form_reference_service")
+
     def clear() -> None:
-        for engine in ENGINES:
-            engine_module(engine, "service.trade_search_service").CORPUS.clear()
-            reference = engine_module(engine, "service.trade_form_reference_service")
-            for cached in (reference.load_all, reference.read_standard_items, reference.read_korean_rates):
-                cached.cache_clear()
+        search.CORPUS.clear()
+        for cached in (reference.load_all, reference.read_standard_items, reference.read_korean_rates):
+            cached.cache_clear()
 
     clear()
-    yield
-    clear()  # 가짜 값이 다른 시험에 남지 않게
+    yield search, reference
+    clear()                  # 가짜 값이 다른 시험에 남지 않게
+
+
+# ==============================================================
+# 엔진마다 자기 저장소를 등록했는지
+# ==============================================================
+@pytest.mark.parametrize("engine", ENGINES)
+def test_engine_uses_its_own_repository(engine):
+    spec = engine_module(engine, "engine").ENGINE
+
+    assert spec.name == engine
+    assert spec.repository is engine_module(engine, "repository.trade_repository").TradeRepository
+
+
+# ==============================================================
+# 엔진이 정해지지 않으면 조용히 넘어가지 않고 실패
+# ==============================================================
+def test_missing_engine_fails(shared_modules):
+    _, reference = shared_modules
+
+    with pytest.raises(LookupError):
+        current()
+    for read in (reference.standard_items, reference.korean_rate_rows):
+        with pytest.raises(LookupError):
+            read("8507600000")
+    with pytest.raises(LookupError):
+        reference.load_reference([], "850760")
 
 
 # ==============================================================
 # 검색 색인은 엔진마다 따로 만든다
 # ==============================================================
-def test_search_corpus_is_not_shared(monkeypatch, empty_caches):
+def test_search_corpus_is_not_shared(monkeypatch, shared_modules):
+    search, _ = shared_modules
+    monkeypatch.setattr(search, "Corpus", lambda chunks, headings: tuple(chunks))  # 색인 대신 읽은 청크를 보관
     built = []
-    for engine in ENGINES:
-        search = engine_module(engine, "service.trade_search_service")
-        monkeypatch.setattr(search, "Corpus", lambda chunks, headings: tuple(chunks))             # 색인 대신 읽은 청크를 보관
-        service = object.__new__(search.TradeSearchService)
-        service.repository = SimpleNamespace(load_chunks=lambda policy, engine=engine: [engine],
-                                             load_hs_headings=lambda policy: [])
-        service._policy, service._corpus = SimpleNamespace(signature="same"), None                # 정책이 같아도
-        built.append(service.corpus)
 
-    assert built == [("simple_project",), ("simple_project_graph",)]  # 각자 읽은 값
+    for name in ENGINES * 2:                                                                    # 번갈아 두 번: 다시 읽을 때도 자기 값
+        with Engine(name, None).use():
+            service = object.__new__(search.TradeSearchService)
+            service.repository = SimpleNamespace(load_chunks=lambda policy, name=name: [name],
+                                                 load_hs_headings=lambda policy: [])
+            service._policy, service._corpus = SimpleNamespace(signature="same"), None          # 정책이 같아도
+            built.append(service.corpus)
+
+    assert built == [(name,) for name in ENGINES * 2]
+    assert set(search.CORPUS) == set(ENGINES)
 
 
 # ==============================================================
@@ -116,12 +148,14 @@ def fake_repository(engine: str):
         load_chunks=lambda policy: [], load_hs_headings=lambda policy: [heading], decision_documents=lambda *_: [])
 
 
-def test_reference_caches_are_not_shared(monkeypatch, empty_caches):
+def test_reference_caches_are_not_shared(shared_modules):
+    _, reference = shared_modules
     seen = []
-    for engine in ENGINES:
-        reference = engine_module(engine, "service.trade_form_reference_service")
-        monkeypatch.setattr(reference, "TradeRepository", lambda engine=engine: fake_repository(engine))
-        seen.append((reference.standard_items("8507600000")[0]["name"],
-                     reference.korean_rate_rows("8507600000")[0]["engine"],
-                     reference.load_all()["edition"]))
-    assert seen == [(engine,) * 3 for engine in ENGINES]
+
+    for name in ENGINES * 2:
+        with Engine(name, lambda name=name: fake_repository(name)).use():
+            seen.append((reference.standard_items("8507600000")[0]["name"],
+                         reference.korean_rate_rows("8507600000")[0]["engine"],
+                         reference.load_reference([], "850760")["edition"]))
+
+    assert seen == [(name,) * 3 for name in ENGINES * 2]

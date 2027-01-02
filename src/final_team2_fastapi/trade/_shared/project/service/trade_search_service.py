@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field                   # HS 후보 선택 결�
 from rank_bm25 import BM25Okapi                         # 메모리 BM25
 
 from final_team2_fastapi.trade.common.kiwi_profile import create_kiwi
+from final_team2_fastapi.trade.core.engine import current                                          # 실행 중인 엔진
 from ..config import (ANSWER_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                       MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)  # 검색 집합 크기, 임베딩·관세 설정 및 RRF 상수
 from ..performance import add_embedding                                                            # 임베딩 호출 시간·토큰 누적
@@ -282,7 +283,7 @@ class Corpus:
         return [self.headings[i]["hs_code"] for i in found[:limit]]  # 상위 품명 행을 HS 번호로 변환해 제한 건수 반환
 
 
-CORPUS: dict[str, tuple[tuple, Corpus]] = {}  # {DB: ((정책 값, 만든 날짜), 검색 대상)}
+CORPUS: dict[str, tuple[tuple, Corpus]] = {}  # {엔진: ((정책 값, 만든 날짜), 검색 대상)}
 CORPUS_LOCK = threading.Lock()                # 공유 색인의 생성·교체가 동시에 일어나지 않게 보호
 
 
@@ -356,17 +357,19 @@ class TradeSearchService:
         if self._corpus is None:                         # 현재 요청에서 아직 검색 색인을 확보하지 않은 경우 공유 캐시 확인
             key = (self.policy.signature, today_text())  # 정책이 같아도 날짜가 바뀌면 캐시를 다시 확인
 
+            engine = current().name
+
             with CORPUS_LOCK:  # Context Manager가 임계 구역의 잠금을 획득하고 오류가 나도 해제
 
-                if "oracle" not in CORPUS or CORPUS["oracle"][0] != key:  # 정책이 바뀌면 이전 캐시를 버린다
-                    CORPUS.pop("oracle", None)                            # 만료된 키를 공유 캐시에서 제거해 새 정책 데이터와 혼용 방지
-                    chunks = self.repository.load_chunks(self.policy)     # 현재 정책이 허용한 검색 청크만 DB에서 읽음
+                if engine not in CORPUS or CORPUS[engine][0] != key:   # 정책이 바뀌면 이전 캐시를 버린다
+                    CORPUS.pop(engine, None)                           # 만료된 키를 공유 캐시에서 제거해 새 정책 데이터와 혼용 방지
+                    chunks = self.repository.load_chunks(self.policy)  # 현재 정책이 허용한 검색 청크만 DB에서 읽음
 
                     if not chunks:                                                       # 허용 청크가 없어도 빈 색인을 만들어 후속 검색 계약 유지
                         logger.warning("검색에 쓸 수 있는 청크가 없습니다. 적재 상태와 데이터 사용 정책을 확인하세요.")  # 빈 검색 인덱스의 원인을 운영 로그에서 점검하도록 경고
                     # 같은 정책의 품명 행으로 코퍼스와 두 BM25 색인을 만들어 캐시에 저장
-                    CORPUS["oracle"] = (key, Corpus(chunks, self.repository.load_hs_headings(self.policy)))
-                self._corpus = CORPUS["oracle"][1]                                       # 잠금 안에서 확인한 캐시 객체를 요청 인스턴스에 연결
+                    CORPUS[engine] = (key, Corpus(chunks, self.repository.load_hs_headings(self.policy)))
+                self._corpus = CORPUS[engine][1]                                         # 잠금 안에서 확인한 캐시 객체를 요청 인스턴스에 연결
         return self._corpus                                                              # 한 요청의 후속 검색에서 동일 색인을 재사용
 
     # ==============================================================

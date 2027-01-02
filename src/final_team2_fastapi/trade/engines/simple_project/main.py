@@ -14,6 +14,7 @@ import sys       # 터미널 출력 인코딩을 UTF-8로 설정
 from final_team2_fastapi.trade.common.query_log_config import configure_terminal_logging, load_project_environment
 
 from .config import DATA_SOURCE_FOOTER, DATA_SOURCE_NOTICE      # 데이터 출처·이용 조건 안내
+from .engine import ENGINE
 from .controller.trade_controller import answer_trade_question  # CLI와 Streamlit이 공유하는 단일 질문 진입점
 
 APP_LOGGERS = ("final_team2_fastapi.trade",)
@@ -23,6 +24,7 @@ APP_LOGGERS = ("final_team2_fastapi.trade",)
 # CLI 인자를 읽어 단일 질문을 실행하고 응답 및 근거를 터미널에 표시
 # --search-only는 답변·검증 단계를 건너뛰는 요청 옵션이다.
 # ==============================================================
+@ENGINE.bound
 def main() -> None:
     parser = argparse.ArgumentParser(description="품목분류·관세 Multi-Agent RAG")                      # CLI 질문 위치 인자와 실행 모드를 등록할 파서 생성
     parser.add_argument("question", nargs="?", help="질문")                                        # 출처만 볼 때는 질문을 생략할 수 있음

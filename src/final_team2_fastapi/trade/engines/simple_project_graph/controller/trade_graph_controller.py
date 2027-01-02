@@ -26,6 +26,7 @@ from final_team2_fastapi.trade.common.query_log_config import load_project_envir
 
 from ..config import LOG_MODULE, LOG_PROJECT, trace_log_path               # 업무·실행 모듈 이름 및 로컬 요청·쿼리 기록 위치
 from .. import mlflow_trace                                                # 가지 질문 전체를 한 Trace 로 묶음
+from ..engine import ENGINE
 from ..llm_provider import answer_llm                                      # 이 요청이 쓴 답변 LLM
 # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
 from ..tracing import (OpenAI, describe_request, note_result, note_span, record_text, request_trace, trace_branch,
@@ -176,6 +177,7 @@ def warm_up() -> None:
     # ==============================================================
     # 검색 색인과 연결을 미리 준비
     # ==============================================================
+    @ENGINE.bound
     def prepare() -> None:
         record = start_performance(new_work_id("warm_up"), "warm_up")
         failure: BaseException | None = None
@@ -267,6 +269,7 @@ class TradeGraphController:
     # reuse 는 같은 상담에서 이어서 답할 때 앞 결과의 search_reuse, progress 는 진행 단계를 받을 화면 함수다(둘 다 없어도 된다).
     # endregion
     # ==============================================================
+    @ENGINE.bound
     def answer(self, question: str, *, search_only: bool = False, technique: str | None = None,
                choices: ChoiceAnswers | None = None, reuse: SearchReuse | None = None,
                progress: Callable[[str], None] | None = None) -> TradeResult:
@@ -458,6 +461,7 @@ def branch_guard() -> TradeGuardService:
 # ==============================================================
 # 후보 트리에서 이어 묻는 질문에 답함 (안전 검사 포함)
 # ==============================================================
+@ENGINE.bound
 @trace_branch
 def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "",
                          history: list[dict] | None = None) -> BranchReply:
@@ -508,6 +512,7 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
 # CLI·Streamlit·평가가 호출하는 단일 질문 진입점
 # 바깥 요청 로그 데코레이터와 안쪽 Trace 데코레이터 아래 답변 실행·인용 ID 추출·로컬 기록을 수행한다.
 # ==============================================================
+@ENGINE.bound
 @logged_request(LOG_PROJECT, LOG_MODULE, TradeGraphController.MODE)
 @trace_request
 def answer_trade_graph_question(question: str, *, search_only: bool = False, technique: str | None = None,

@@ -14,6 +14,7 @@ import sys       # 터미널 출력 인코딩을 UTF-8로 설정
 from final_team2_fastapi.trade.common.query_log_config import configure_terminal_logging, load_project_environment
 
 from .config import DATA_SOURCE_FOOTER, DATA_SOURCE_NOTICE                  # 데이터 출처·이용 조건 안내
+from .engine import ENGINE
 from .controller.trade_graph_controller import answer_trade_graph_question  # CLI와 Streamlit이 사용하는 단일 질문 처리 진입점
 
 APP_LOGGERS = ("final_team2_fastapi.trade",)
@@ -23,6 +24,7 @@ APP_LOGGERS = ("final_team2_fastapi.trade",)
 # 질문과 검색 전용 인자를 읽고 GraphRAG 요청의 결과를 터미널에 출력
 # 결정 근거·탐색 상태와 경로·사용 정책 제한·답변을 보여 주며 요청 ID로 쿼리 로그를 찾을 수 있다.
 # ==============================================================
+@ENGINE.bound
 def main() -> None:
     parser = argparse.ArgumentParser(description="품목분류·관세 Multi-Agent GraphRAG")                 # 터미널 인자 정의를 모을 argparse 파서 생성
     parser.add_argument("question", nargs="?", help="질문")                                        # 출처만 볼 때는 질문을 생략할 수 있음
