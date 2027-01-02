@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from final_team2_fastapi.trade.core.model.classification_state_model import ClassificationCase
 from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers
+from final_team2_fastapi.trade.core.service.data_usage_service import fallback_notice             # 이전 연도 세율 안내
 from final_team2_fastapi.trade.core.service.hs_code_util import masked_code
 from final_team2_fastapi.trade.core.service.question_analysis_service import ask_structured
 from final_team2_fastapi.trade.core.service.trade_candidate_tree_service import (branch_context, unknown_numbers,
@@ -21,6 +22,7 @@ CASE_CHARS = 500                                                                
 CASE_COUNT = 3                                                                             # 넣는 결정 사례 수
 RATE_COUNT = 40                                                                            # 고른 번호 하나에서 넣는 세율 수
 ASKED_KEPT = 3                                                                             # 다음 질문에 이어 줄 앞 질문·답 수
+NOTICE_MARK = "- ※ "                                                                       # 세율 줄 아래에 붙이는 안내 줄의 앞부분
 RATE_NOTES = """[세율을 읽을 때 알아 둘 점]
 - 세율끼리 더하지 않고, 조건에 맞는 세율 하나를 적용해요.
 - 기본세율과 WTO협정세율만 있으면, WTO협정세율은 기본세율보다 낮을 때만 먼저 적용돼요.
@@ -128,9 +130,12 @@ def rate_lines(code: str, documents: list[dict]) -> list[str]:
     rates: list[dict] = ([rate for doc in documents if doc.get("id") == f"TARIFF:KOR:{code[:6]}"
                           for rate in [*(doc.get("rates") or []), *(doc.get("hidden_rates") or [])]
                           if rate["national_code"].startswith(code)] or korean_rate_rows(code))
-    return list(dict.fromkeys(
+    lines: list[str] = list(dict.fromkeys(
         f"- {masked_code(rate['national_code'])} {rate.get('rate_kind_name') or rate['rate_kind']}({rate['rate_kind']}): {rate['value']}"
         for rate in rates))[:RATE_COUNT]
+    notices = dict.fromkeys(NOTICE_MARK + fallback_notice(rate["requested_year"], rate["fallback_year"])
+                            for rate in rates if rate.get("fallback_year"))                       # 이전 연도 자료로 읽은 줄이 있을 때
+    return [*lines, *notices]
 
 
 # ==============================================================
@@ -171,7 +176,10 @@ def answer_follow_up(client, context: str, questions: list[str]) -> str:
     if found is None or not found.answer.strip():
         return UNANSWERED
     text: str = found.answer.strip()
-    return UNANSWERED if unknown_rates(text, f"{context}\n{asked}") or unknown_numbers(text, context) else text
+    if unknown_rates(text, f"{context}\n{asked}") or unknown_numbers(text, context):
+        return UNANSWERED
+    notices = dict.fromkeys(line.removeprefix("- ") for line in context.split("\n") if line.startswith(NOTICE_MARK))
+    return "\n\n".join([text, *notices])                                              # 이전 연도 세율을 썼으면 모델의 답과 상관없이 안내를 붙임
 
 
 # ==============================================================

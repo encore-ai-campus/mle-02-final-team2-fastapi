@@ -7,8 +7,10 @@
 import logging                   # 조회 실패는 종류만 남김
 from functools import lru_cache  # 같은 프로세스에서 한 번만 읽음
 
-from final_team2_fastapi.trade.core.engine import current                       # 실행 중인 엔진
-from final_team2_fastapi.trade.core.service.hs_code_util import normalize_code  # 번호를 숫자만 남김
+from final_team2_fastapi.trade.core.engine import current                                 # 실행 중인 엔진
+from final_team2_fastapi.trade.core.service.data_usage_service import read_with_fallback  # 연도 대체 조회
+from final_team2_fastapi.trade.core.today import today_text                               # 세율을 평가할 오늘 날짜
+from final_team2_fastapi.trade.core.service.hs_code_util import normalize_code            # 번호를 숫자만 남김
 
 RULE_KIND = "CLASSIFICATION_RULE"                            # 통칙·부와 류의 주 원문
 CLIP_URL = "https://unipass.customs.go.kr/clip/hsinfosrch/"  # 관세법령정보포털 품목 조회
@@ -143,19 +145,27 @@ def standard_items(code: str) -> list[dict]:
 # ==============================================================
 # 고른 번호의 한국 관세율 행. 질문에서 관세율을 묻지 않아 조회한 세율이 없을 때 화면이 읽음 (모델 호출 없음)
 #   반환: 관세율 근거 문서의 세율 행. 10자리면 그 번호의 행만. 자료가 없거나 읽지 못하면 빈 목록
+#   올해 자료가 없으면 검색과 같이 이전 연도 자료로 읽고 행에 fallback_year·requested_year 를 남김. day 는 캐시 키이기도 함
 # ==============================================================
 @lru_cache(maxsize=256)
-def read_korean_rates(engine: str, code: str) -> tuple[dict, ...]:
+def read_korean_rates(engine: str, code: str, day: str) -> tuple[dict, ...]:
     repository = current().repository()
 
+    hs6: str = code[:6]
+
     try:
-        document: dict | None = repository.tariff_document("KOR", code[:6], "",
-                                                           repository.rates(repository.load_policy(), "KOR", code[:6]),
-                                                           code)
+        policy = repository.load_policy()
+        artifacts: dict = repository.tariff_artifacts(["KOR"])
+        rates: list = read_with_fallback(
+            policy, artifacts, day,
+            lambda territories, as_of: repository.rates_for(policy, territories, [hs6], as_of, artifacts),
+        ).get(("KOR", hs6), [])
+        document: dict | None = repository.tariff_document("KOR", hs6, "", rates, code)
     finally:
         repository.close()
     rows: list[dict] = [*document["rates"], *(document.get("hidden_rates") or [])] if document else []
-    return tuple(row for row in rows if len(code) < 10 or row["national_code"] == code)
+    years: dict = {key: rates[0][key] for key in ("fallback_year", "requested_year") if rates and key in rates[0]}
+    return tuple(row | years for row in rows if len(code) < 10 or row["national_code"] == code)
 
 
 # ==============================================================
@@ -166,7 +176,7 @@ def korean_rate_rows(code: str) -> list[dict]:
         return []
     engine = current().name                                                          # 빠지면 바로 실패
     try:
-        return list(read_korean_rates(engine, code))
+        return list(read_korean_rates(engine, code, today_text()))
     except Exception as error:                                                       # DB 연결·권한 문제여도 화면은 계속 보여 줌
         logging.getLogger(__name__).warning("관세율을 읽지 못함: %s", type(error).__name__)
         return []
