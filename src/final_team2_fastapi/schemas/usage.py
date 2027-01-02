@@ -1,17 +1,17 @@
-from pydantic import Field                                       # 필드 설명
+from pydantic import Field  # 필드 설명
 
-from final_team2_fastapi.schemas.envelope import CamelModel      # camelCase 모델
+from final_team2_fastapi.schemas.envelope import CamelModel  # camelCase 모델
 
 
 # ==============================================================
 # 회원 한 명의 하루 사용량
 # ==============================================================
 class MemberUsage(CamelModel):
-    member_id: str                                               # 회원 ID
-    chat_requests: int                                           # 채팅 질문 수
-    input_tokens: int                                            # 입력 토큰
-    output_tokens: int                                           # 출력 토큰
-    cost_usd: float                                              # 예상 비용(USD)
+    member_id: str              # 회원 ID
+    chat_requests: int          # 채팅 질문 수
+    input_tokens: int           # 입력 토큰
+    output_tokens: int          # 출력 토큰
+    cost_usd: float             # 예상 비용(USD)
 
 
 # ==============================================================
@@ -32,8 +32,8 @@ class DayUsage(CamelModel):
 # 사용량 조회 응답
 # ==============================================================
 class OpenAIUsageView(CamelModel):
-    chat_enabled: bool                                           # OpenAI 채팅 사용 여부
-    chat_daily_limit: int | None                                 # 하루 전체 채팅 상한
-    chat_user_daily_limit: int | None                            # 회원별 채팅 상한
-    embed_daily_limit: int | None                                # 하루 임베딩 상한
-    days: list[DayUsage]                                         # 날짜별 사용량
+    chat_enabled: bool                 # OpenAI 채팅 사용 여부
+    chat_daily_limit: int | None       # 하루 전체 채팅 상한
+    chat_user_daily_limit: int | None  # 회원별 채팅 상한
+    embed_daily_limit: int | None      # 하루 임베딩 상한
+    days: list[DayUsage]               # 날짜별 사용량
