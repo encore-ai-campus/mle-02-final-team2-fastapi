@@ -35,11 +35,14 @@ _TEXT_SUFFIXES = {".json", ".jsonl", ".txt", ".md", ".csv", ".tsv", ".yaml", ".y
 _SENSITIVE_ENV = re.compile(r"(?i)(key|secret|token|passw|pwd|dsn|conn|database_url|_uri$)")
 
 _PATTERNS = [
-    (r"sk-[A-Za-z0-9_\-]{8,}|hk-[A-Za-z0-9_\-]{20,}|hf_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}", "[SECRET]"),
+    (r"sk-[A-Za-z0-9_\-]{8,}|hk-[A-Za-z0-9_\-]{20,}|hf_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}",
+     "[SECRET]"),
     (r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+", "[SECRET]"),
     (r"(?i)bearer\s+[A-Za-z0-9._\-]{10,}", "[SECRET]"),
     (r"(?i)\b(password|passwd|pwd|secret|api[_-]?key|access[_-]?token)(\s*[=:]\s*)[^\s'\",;}]+", r"\1\2[SECRET]"),
-    (r"(?i)\b(jdbc:[\w:]+|postgres(?:ql)?|mysql|oracle(?:\+\w+)?|bolt|neo4j(?:\+s)?|mongodb(?:\+srv)?|redis):[^\s'\"]+", "[DB_URL]"),
+    (
+        r"(?i)\b(jdbc:[\w:]+|postgres(?:ql)?|mysql|oracle(?:\+\w+)?|bolt|neo4j(?:\+s)?|mongodb(?:\+srv)?|redis):[^\s'\"]+",
+        "[DB_URL]"),
     (r"(?:https?://|git@)(?:[^\s/'\"]*@)?github\.com[^\s'\"]*", "[GIT_URL]"),
     # 앞이 같은 종류의 글자면 시작하지 않는다(공백 없는 긴 문자열에서 시간이 길이의 제곱으로 늘지 않게).
     (r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "[EMAIL]"),

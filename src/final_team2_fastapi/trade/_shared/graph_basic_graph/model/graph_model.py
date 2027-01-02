@@ -1,8 +1,8 @@
 """그래프 자료형: Neo4j 관계 경로와 탐색 기록."""
 
-from typing import Literal, NotRequired, TypedDict   # TypedDict 선언·선택 키·고정 문자열
+from typing import Literal, NotRequired, TypedDict  # TypedDict 선언·선택 키·고정 문자열
 
-from .evidence_model import CaseDocument             # 근거 문서 자료형
+from .evidence_model import CaseDocument  # 근거 문서 자료형
 
 
 # ==============================================================
@@ -14,15 +14,15 @@ class GraphPath(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    decision_id: str                                 # 경로 끝 결정 ID
-    entry_no: int                                    # 경로 끝 결정 연번
-    published_on: str | None                         # 경로 끝 결정 공표일
-    start: str                                       # 경로 시작 노드 표시
-    middle: list[str]                                # 시작과 끝 사이의 노드
-    confirmed: bool                                  # 확정된 관계인가(재변경 후보는 False)
-    text: str                                        # 경로를 읽기 쉽게 나타낸 문자열
-    relation: str                                    # 경로의 업무 의미 설명
-    evidence_id: NotRequired[str | None]             # Neo4j 원문을 확보한 경로의 CASE:연번. 확보하지 못하면 None
+    decision_id: str                      # 경로 끝 결정 ID
+    entry_no: int                         # 경로 끝 결정 연번
+    published_on: str | None              # 경로 끝 결정 공표일
+    start: str                            # 경로 시작 노드 표시
+    middle: list[str]                     # 시작과 끝 사이의 노드
+    confirmed: bool                       # 확정된 관계인가(재변경 후보는 False)
+    text: str                             # 경로를 읽기 쉽게 나타낸 문자열
+    relation: str                         # 경로의 업무 의미 설명
+    evidence_id: NotRequired[str | None]  # Neo4j 원문을 확보한 경로의 CASE:연번. 확보하지 못하면 None
 
 
 # ==============================================================
@@ -33,10 +33,10 @@ class GraphTraversal(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    name: str                                        # 탐색 이름(reclassification 등)
-    label: str                                       # 화면 표시 이름
-    paths: list[GraphPath]                           # 찾은 경로
-    skipped: NotRequired[str]                        # 시작점이 없어 탐색하지 않은 이유
+    name: str                  # 탐색 이름(reclassification 등)
+    label: str                 # 화면 표시 이름
+    paths: list[GraphPath]     # 찾은 경로
+    skipped: NotRequired[str]  # 시작점이 없어 탐색하지 않은 이유
 
 
 # ==============================================================
@@ -61,5 +61,5 @@ class GraphSearchResult(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    graph: GraphTrace                                # 관계 탐색 기록
-    graph_documents: list[CaseDocument]              # 경로로 찾아 Neo4j 에서 다시 읽은 결정 원문
+    graph: GraphTrace                    # 관계 탐색 기록
+    graph_documents: list[CaseDocument]  # 경로로 찾아 Neo4j 에서 다시 읽은 결정 원문

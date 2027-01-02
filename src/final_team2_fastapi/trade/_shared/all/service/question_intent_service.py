@@ -5,15 +5,15 @@
 - 무엇인지 알 수 없으면 추측하지 않고 되묻습니다. 물품 이름 목록은 두지 않습니다.
 """
 
-import re                                                              # 질문 글과 찾을 말 비교
-from typing import Literal                                             # 의도 이름
+import re                   # 질문 글과 찾을 말 비교
+from typing import Literal  # 의도 이름
 
 Intent = Literal["classify", "tariff", "concept", "compare", "unclear", "other"]
 INTENTS: tuple[str, ...] = ("classify", "tariff", "concept", "compare", "unclear", "other")
-LOOKUPS = {"classify", "tariff", "compare"}                            # 물품 후보를 찾아야 하는 의도
+LOOKUPS = {"classify", "tariff", "compare"}                                                  # 물품 후보를 찾아야 하는 의도
 TOPIC_OF = {"classify": "classification", "compare": "classification", "tariff": "tariff"}
 NAMES_HEADER = "[품목표에서 찾은 이름]"
-WORDS_MAX = 6                                                          # 품목표에서 찾아볼 말 수
+WORDS_MAX = 6                                                                                # 품목표에서 찾아볼 말 수
 
 INTENT_PROMPT = f"""- intents: 이 질문으로 얻으려는 것을 모두 고릅니다. 요청이 둘이면 둘 다 고르고 하나로 줄이지 마세요.
   classify: 물품·재질·상품의 품목번호를 찾습니다. 이 서비스는 물품의 번호를 찾아 주는 곳이라, 해 달라는 말 없이 이름만 적어도 classify 입니다.
@@ -50,16 +50,17 @@ def settle_intents(chosen: list[str], named: bool, has_code: bool, procedure: bo
         return []
     if procedure:
         return ["concept"]
-    if has_code and not LOOKUPS & set(found):                          # 번호를 적은 질문은 그 번호를 찾아봄
+    if has_code and not LOOKUPS & set(found):                   # 번호를 적은 질문은 그 번호를 찾아봄
         found = ["classify", *found]
     if named and LOOKUPS & set(found):
-        dropped: set[str] = {"unclear", "other"} | ({"classify"} if "compare" in found else set())   # 비교는 양쪽 번호를 찾는 일을 포함함
+        # 비교는 양쪽 번호를 찾는 일을 포함함
+        dropped: set[str] = {"unclear", "other"} | ({"classify"} if "compare" in found else set())
         return [name for name in found if name not in dropped]
     if "concept" in found:
         return ["concept"]
     if found == ["other"]:
         return ["other"]
-    return ["classify"] if named else ["unclear"]                      # 물품을 찾았으면 검색하고, 못 찾았으면 되물음
+    return ["classify"] if named else ["unclear"]               # 물품을 찾았으면 검색하고, 못 찾았으면 되물음
 
 
 # ==============================================================
@@ -68,7 +69,8 @@ def settle_intents(chosen: list[str], named: bool, has_code: bool, procedure: bo
 def topics_for(intents: list[str], topics: list[str]) -> list[str]:
     if intents == ["concept"]:
         return ["rule"]
-    needed: list[str] = [TOPIC_OF[name] for name in intents if name in TOPIC_OF] + (["rule"] if "concept" in intents else [])
+    needed: list[str] = [TOPIC_OF[name] for name in intents if name in TOPIC_OF] + (["rule"] if "concept" in intents
+                                                                                    else [])
     return list(dict.fromkeys([*topics, *needed]))
 
 

@@ -44,26 +44,30 @@ from .performance import append_line, call_purpose, current_record
 
 logger = logging.getLogger(__name__)
 
-WRITE_LOCK = threading.Lock()                                                                                           # 여러 요청이 같은 파일에 줄을 섞어 쓰지 않도록 직렬화
-HAS_TRACING = importlib.util.find_spec(f"{__package__}.tracing") is not None                                            # simple·simple_graph 는 추적 모듈이 없다
-OWN_FILES = ("execution.log", "execution.jsonl", "guardrails.log", "guardrails.jsonl", "prompt.log", "prompt.jsonl")   # 이 모듈이 만드는 파일(보관 정책은 이것만 지운다)
-BACKUPS = 3                                                                                                             # 용량 초과 시 남기는 이전 파일 수(.1 ~ .3)
-SKIP_FILES = {"detail_log.py", "tracing.py"}                                                                            # 호출 경로·위치에서 건너뛸 도우미 파일
-purged_days: set[date] = set()                                                                                          # 오늘 보관 정책을 이미 실행했는지(프로세스당 하루 한 번)
+WRITE_LOCK = threading.Lock()                                                 # 여러 요청이 같은 파일에 줄을 섞어 쓰지 않도록 직렬화
+HAS_TRACING = importlib.util.find_spec(f"{__package__}.tracing") is not None  # simple·simple_graph 는 추적 모듈이 없다
+# 이 모듈이 만드는 파일(보관 정책은 이것만 지운다)
+OWN_FILES = ("execution.log", "execution.jsonl", "guardrails.log", "guardrails.jsonl", "prompt.log", "prompt.jsonl")
+BACKUPS = 3                                                                   # 용량 초과 시 남기는 이전 파일 수(.1 ~ .3)
+SKIP_FILES = {"detail_log.py", "tracing.py"}                                  # 호출 경로·위치에서 건너뛸 도우미 파일
+purged_days: set[date] = set()                                                # 오늘 보관 정책을 이미 실행했는지(프로세스당 하루 한 번)
 
-current_agent: contextvars.ContextVar[str | None] = contextvars.ContextVar("trade_detail_agent", default=None)         # 지금 실행 중인 Agent 이름
-current_node: contextvars.ContextVar[str | None] = contextvars.ContextVar("trade_detail_node", default=None)           # 지금 실행 중인 LangGraph 노드·검사 이름
+# 지금 실행 중인 Agent 이름
+current_agent: contextvars.ContextVar[str | None] = contextvars.ContextVar("trade_detail_agent", default=None)
+# 지금 실행 중인 LangGraph 노드·검사 이름
+current_node: contextvars.ContextVar[str | None] = contextvars.ContextVar("trade_detail_node", default=None)
 
 # 가림 규칙. 순서대로 적용한다. HS 번호(10자리 이하, 점 구분)는 어느 규칙에도 걸리지 않게 만들었다.
 MASK_RULES: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"sk-[A-Za-z0-9_\-]{16,}"), "[API_KEY]"),                                                               # OpenAI 형식 키
-    (re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{16,}"), "Bearer [TOKEN]"),                                               # Authorization 헤더 토큰
-    (re.compile(r"(?i)\b(api[_-]?key|secret|password|passwd|token)\b(\s*[=:]\s*)\S+"), r"\1\2[SECRET]"),                # 키=값 형태의 비밀
-    (re.compile(r"(?<=://)[^/\s:@]+:[^/\s@]+@"), "[CREDENTIAL]@"),                                                     # URL·DSN 안의 사용자:비밀번호@
-    (re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+"), "[EMAIL]"),                                                        # 이메일
-    (re.compile(r"(?<!\d)01[016-9][-.\s]\d{3,4}[-.\s]\d{4}(?!\d)"), "[PHONE]"),                                         # 구분자가 있는 휴대전화
-    (re.compile(r"(?<!\d)01[016-9]\d{8}(?!\d)"), "[PHONE]"),                                                            # 구분자 없는 11자리 휴대전화(HS 는 최대 10자리라 겹치지 않음)
-    (re.compile(r"(?<!\d)0\d{1,2}-\d{3,4}-\d{4}(?!\d)"), "[PHONE]"),                                                    # 지역번호 전화
+    (re.compile(r"sk-[A-Za-z0-9_\-]{16,}"), "[API_KEY]"),                        # OpenAI 형식 키
+    (re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{16,}"), "Bearer [TOKEN]"),        # Authorization 헤더 토큰
+    # 키=값 형태의 비밀
+    (re.compile(r"(?i)\b(api[_-]?key|secret|password|passwd|token)\b(\s*[=:]\s*)\S+"), r"\1\2[SECRET]"),
+    (re.compile(r"(?<=://)[^/\s:@]+:[^/\s@]+@"), "[CREDENTIAL]@"),               # URL·DSN 안의 사용자:비밀번호@
+    (re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+"), "[EMAIL]"),                 # 이메일
+    (re.compile(r"(?<!\d)01[016-9][-.\s]\d{3,4}[-.\s]\d{4}(?!\d)"), "[PHONE]"),  # 구분자가 있는 휴대전화
+    (re.compile(r"(?<!\d)01[016-9]\d{8}(?!\d)"), "[PHONE]"),                     # 구분자 없는 11자리 휴대전화(HS 는 최대 10자리라 겹치지 않음)
+    (re.compile(r"(?<!\d)0\d{1,2}-\d{3,4}-\d{4}(?!\d)"), "[PHONE]"),             # 지역번호 전화
 ]
 
 
@@ -105,7 +109,7 @@ def relative_path(filename: str) -> str:
     try:
         return Path(filename).resolve().relative_to(PROJECT_ROOT).as_posix()
     except ValueError:
-        return filename                                                                                                 # 프로젝트 밖(라이브러리) 파일은 경로 그대로
+        return filename                                                       # 프로젝트 밖(라이브러리) 파일은 경로 그대로
 
 
 # ==============================================================
@@ -121,7 +125,8 @@ def is_project_file(filename: str) -> bool:
 def location(depth: int = 1) -> dict:
     """이 함수를 부른 코드(depth=1) 또는 그 위(depth=2...)의 소스 위치."""
     frame = sys._getframe(depth)
-    return {"file": relative_path(frame.f_code.co_filename), "function": frame.f_code.co_qualname, "line": frame.f_lineno,
+    return {"file": relative_path(frame.f_code.co_filename), "function": frame.f_code.co_qualname,
+            "line": frame.f_lineno,
             "module": frame.f_globals.get("__name__")}
 
 
@@ -155,7 +160,8 @@ def classify_error(error: BaseException) -> str:
     if names & {"ValidationError", "OutputParserException", "JSONDecodeError"}:
         return "STRUCTURED_OUTPUT"
 
-    if names & {"APIError", "APIConnectionError", "APITimeoutError", "RateLimitError", "AuthenticationError", "TimeoutError",
+    if names & {"APIError", "APIConnectionError", "APITimeoutError", "RateLimitError", "AuthenticationError",
+                "TimeoutError",
                 "HTTPError", "ConnectError", "ReadTimeout", "BadRequestError", "InternalServerError"}:
         return "API_ERROR"
     return "EXCEPTION"
@@ -167,14 +173,14 @@ def classify_error(error: BaseException) -> str:
 def current_trace_id() -> str | None:
     record = current_record.get()
 
-    if record is not None and getattr(record, "trace_id", None):                                            # simple·simple_graph 기록에는 trace_id 가 없음
+    if record is not None and getattr(record, "trace_id", None):  # simple·simple_graph 기록에는 trace_id 가 없음
         return record.trace_id
 
     if not HAS_TRACING:
         return None
 
     try:
-        return importlib.import_module(f"{__package__}.tracing").current_trace_id()                           # 추적 모듈이 있는 패키지만 조회
+        return importlib.import_module(f"{__package__}.tracing").current_trace_id()  # 추적 모듈이 있는 패키지만 조회
     except Exception:
         return None
 
@@ -185,8 +191,9 @@ def current_trace_id() -> str | None:
 # ==============================================================
 def render(line: dict) -> str:
     where = line.get("location") or {}
-    head = (f"[{line['time']}] req={line.get('request_id')} trace={line.get('trace_id')} seq={line['seq']} {line['kind']}"
-            f" agent={line.get('agent')} node={line.get('node')}")
+    head = (
+        f"[{line['time']}] req={line.get('request_id')} trace={line.get('trace_id')} seq={line['seq']} {line['kind']}"
+        f" agent={line.get('agent')} node={line.get('node')}")
 
     if where:
         head += f" @ {where.get('file')}:{where.get('line')} {where.get('function')}"
@@ -244,12 +251,13 @@ def purge_old(base: Path) -> None:
         try:
             old = folder.is_dir() and date.fromisoformat(folder.name) < limit
         except ValueError:
-            continue                                                                                                    # 날짜 폴더가 아니면 건드리지 않음
+            continue                                                           # 날짜 폴더가 아니면 건드리지 않음
 
         if old:
             for item in folder.iterdir():
 
-                if item.name.split(".log")[0] + ".log" in OWN_FILES or item.name.split(".jsonl")[0] + ".jsonl" in OWN_FILES:
+                if (item.name.split(".log")[0] + ".log" in OWN_FILES or item.name.split(".jsonl")[0]
+                        + ".jsonl" in OWN_FILES):
                     item.unlink(missing_ok=True)
 
 
@@ -268,7 +276,7 @@ def write(file_kind: str, event: str, payload: dict) -> None:
 
         if record is not None:
             with record.lock:
-                seq = getattr(record, "detail_seq", 0) + 1                                                              # 요청 안에서 상세 로그 줄의 순서
+                seq = getattr(record, "detail_seq", 0) + 1                                 # 요청 안에서 상세 로그 줄의 순서
                 record.detail_seq = seq
         line = {"time": datetime.now().isoformat(sep=" ", timespec="milliseconds"),
                 "request_id": record.request_id if record else None, "trace_id": current_trace_id(), "seq": seq,
@@ -281,13 +289,14 @@ def write(file_kind: str, event: str, payload: dict) -> None:
             folder.mkdir(parents=True, exist_ok=True)
             purge_old(folder)
 
-            for path, content in ((text_path, render(line)), (json_path, json.dumps(line, ensure_ascii=False, default=str) + "\n")):
+            for path, content in ((text_path, render(line)),
+                                  (json_path, json.dumps(line, ensure_ascii=False, default=str) + "\n")):
                 rotate_if_big(path)
 
                 with open(path, "a", encoding="utf-8") as file:
                     file.write(content)
     except Exception as error:
-        logger.warning("상세 로그 기록 실패: %s", type(error).__name__)                                                     # 내용은 남기지 않고 종류만
+        logger.warning("상세 로그 기록 실패: %s", type(error).__name__)  # 내용은 남기지 않고 종류만
 
 
 # ==============================================================
@@ -300,7 +309,7 @@ def log_exception(error: BaseException, where: str, **info: object) -> None:
         return
 
     try:
-        error._detail_logged = True                                                                                     # 상위 경계에서 다시 자세히 쓰지 않음
+        error._detail_logged = True                                                             # 상위 경계에서 다시 자세히 쓰지 않음
         frames = traceback.extract_tb(error.__traceback__)
         mine = [frame for frame in frames if is_project_file(frame.filename)] or list(frames)
         origin = mine[-1] if mine else None
@@ -309,14 +318,16 @@ def log_exception(error: BaseException, where: str, **info: object) -> None:
                   "message": str(error), "stage": where,
                   "origin": {"file": relative_path(origin.filename), "function": origin.name, "line": origin.lineno,
                              "code": origin.line} if origin else None,
-                  "call_path": [f"{relative_path(frame.filename)}:{frame.lineno} {frame.name}" for frame in reversed(mine[:-1])]} | info
+                  "call_path": [f"{relative_path(frame.filename)}:{frame.lineno} {frame.name}"
+                                for frame in reversed(mine[:-1])]} | info
         write("execution", "exception", detail | {"stack_trace": "".join(stack)})
         record = current_record.get()
         folder = os.getenv("TRADE_DETAIL_LOG_DIR")
-        append_line(Path(folder) / "error.log" if folder else error_log_path(), mask_value({"time": f"{datetime.now():%Y-%m-%d %H:%M:%S}", "kind": "detail_exception",
-                                                 "request_id": record.request_id if record else None, "trace_id": current_trace_id(),
-                                                 "stage": where, "cause": detail["cause"], "error_type": type(error).__name__,
-                                                 "message": str(error), "origin": detail["origin"], "stack_trace": stack}))
+        append_line(Path(folder) / "error.log" if folder else error_log_path(),
+                    mask_value({"time": f"{datetime.now():%Y-%m-%d %H:%M:%S}", "kind": "detail_exception",
+                                "request_id": record.request_id if record else None, "trace_id": current_trace_id(),
+                                "stage": where, "cause": detail["cause"], "error_type": type(error).__name__,
+                                "message": str(error), "origin": detail["origin"], "stack_trace": stack}))
     except Exception as failure:
         logger.warning("상세 예외 기록 실패: %s", type(failure).__name__)
 
@@ -332,9 +343,11 @@ def begin(name: str, as_type: str, function: object) -> dict | None:
     state = {"name": name, "as_type": as_type, "started": perf_counter(), "node_token": current_node.set(name),
              "agent_token": current_agent.set(name) if as_type == "agent" else None,
              "defined": {"file": relative_path(code.co_filename), "function": getattr(function, "__qualname__", name),
-                         "line": code.co_firstlineno, "module": getattr(function, "__module__", None)} if code else None,
+                         "line": code.co_firstlineno, "module": getattr(function, "__module__", None)} if code
+             else None,
              "called_from": call_path(depth=3, limit=6)}
-    write("execution", "start", {"stage": name, "as_type": as_type, "location": state["defined"], "called_from": state["called_from"]})
+    write("execution", "start", {"stage": name, "as_type": as_type, "location": state["defined"],
+                                 "called_from": state["called_from"]})
     return state
 
 
@@ -348,10 +361,11 @@ def end(state: dict | None, result: object, failure: BaseException | None) -> No
     summary: dict = {"type": type(result).__name__}
 
     if isinstance(result, dict):
-        summary |= {key: result[key] for key in ("status", "blocked_reason", "withheld_reason") if key in result}   # 판정 상태만 요약(본문은 넣지 않음)
+        # 판정 상태만 요약(본문은 넣지 않음)
+        summary |= {key: result[key] for key in ("status", "blocked_reason", "withheld_reason") if key in result}
 
     if failure is not None:
-        log_exception(failure, state["name"])                                                                           # 최초 경계에서만 자세히
+        log_exception(failure, state["name"])                                              # 최초 경계에서만 자세히
     write("execution", "end", {"stage": state["name"], "as_type": state["as_type"], "seconds": seconds,
                                "location": state["defined"],
                                "outcome": "EXCEPTION" if failure else "OK",
@@ -371,7 +385,7 @@ def end(state: dict | None, result: object, failure: BaseException | None) -> No
 def guard_event(check: str, decision: str, cause: str | None, **info: object) -> None:
     if enabled():
         write("guardrails", "guard", {"check": check, "decision": decision, "cause": cause, "location": location(2),
-                                       "call_path": call_path(3, 6)} | info)
+                                      "call_path": call_path(3, 6)} | info)
 
 
 # ==============================================================
@@ -385,18 +399,20 @@ class DetailLogCallback(BaseCallbackHandler):
     # 호출별 시작 정보를 담을 저장소 초기화
     # ==============================================================
     def __init__(self) -> None:
-        self.calls: dict[UUID, dict] = {}                                                                               # 진행 중인 호출의 시작 정보(run_id 기준)
+        self.calls: dict[UUID, dict] = {}  # 진행 중인 호출의 시작 정보(run_id 기준)
 
     # ==============================================================
     # LLM 호출 시작 시 목적·모델·시작 시각 보관
     # ==============================================================
-    def on_chat_model_start(self, serialized: dict, messages: list[list[BaseMessage]], *, run_id: UUID, **kwargs: object) -> None:
+    def on_chat_model_start(self, serialized: dict, messages: list[list[BaseMessage]], *, run_id: UUID,
+                            **kwargs: object) -> None:
         if not enabled():
             return
         invocation: dict = kwargs.get("invocation_params") or {}
         self.calls[run_id] = {"started": perf_counter(), "purpose": call_purpose(invocation),
                               "model": invocation.get("model") or invocation.get("model_name"),
-                              "messages": [{"role": message.type, "content": message.content} for message in messages[0]],
+                              "messages": [{"role": message.type, "content": message.content}
+                                           for message in messages[0]],
                               "called_from": call_path(depth=2, limit=6)}
 
     # ==============================================================
@@ -413,8 +429,9 @@ class DetailLogCallback(BaseCallbackHandler):
                                 "seconds": round(perf_counter() - call["started"], 3),
                                 "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
                                 "called_from": call["called_from"], "messages": call["messages"],
-                                "response_text": getattr(message, "content", None),                                     # 모델 원본 문장(구조화 출력이면 보통 빈 문자열)
-                                "response_structured": getattr(message, "tool_calls", None) or None})                   # 구조화 응답: 함수 호출 이름과 인자
+                                "response_text": getattr(message, "content", None),                # 모델 원본 문장(구조화 출력이면 보통 빈 문자열)
+                                # 구조화 응답: 함수 호출 이름과 인자
+                                "response_structured": getattr(message, "tool_calls", None) or None})
 
     # ==============================================================
     # LLM 호출 실패를 상세 로그에 기록
@@ -425,6 +442,8 @@ class DetailLogCallback(BaseCallbackHandler):
         if call is None:
             return
         write("prompt", "llm", {"purpose": call["purpose"], "model": call["model"], "status": "ERROR",
-                                "cause": classify_error(error), "error_type": type(error).__name__, "message": str(error),
-                                "seconds": round(perf_counter() - call["started"], 3), "called_from": call["called_from"],
+                                "cause": classify_error(error), "error_type": type(error).__name__,
+                                "message": str(error),
+                                "seconds": round(perf_counter() - call["started"], 3),
+                                "called_from": call["called_from"],
                                 "messages": call["messages"]})

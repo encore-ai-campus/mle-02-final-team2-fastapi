@@ -6,7 +6,7 @@ digits=2 인 97행)에서 앞의 "제N류" 표기만 떼어 옮겼다. 적재 �
 부 소속은 관세율표의 21개 부 구성(제1부 제1~5류 … 제21부 제97류)이며 부의 주를 찾는 데만 쓴다.
 """
 
-CHAPTER_NAMES: dict[str, str] = {                                                                        # {류 2자리: 류 이름}. 제77류는 유보(비어 있음)
+CHAPTER_NAMES: dict[str, str] = {                                                           # {류 2자리: 류 이름}. 제77류는 유보(비어 있음)
     "01": "살아 있는 동물",
     "02": "육과 식용 설육(屑肉)",
     "03": "어류ㆍ갑각류ㆍ연체동물과 그 밖의 수생(水生) 무척추동물",
@@ -105,9 +105,9 @@ CHAPTER_NAMES: dict[str, str] = {                                               
     "96": "잡품",
     "97": "예술품ㆍ수집품ㆍ골동품",
 }
-RESERVED_CHAPTERS = {"77"}                                                                               # 유보된 류. 후보로 고르지 않는다
+RESERVED_CHAPTERS = {"77"}                                                                  # 유보된 류. 후보로 고르지 않는다
 
-SECTION_RANGES: list[tuple[int, int, int]] = [                                                           # (부 번호, 첫 류, 마지막 류)
+SECTION_RANGES: list[tuple[int, int, int]] = [                                           # (부 번호, 첫 류, 마지막 류)
     (1, 1, 5), (2, 6, 14), (3, 15, 15), (4, 16, 24), (5, 25, 27), (6, 28, 38), (7, 39, 40), (8, 41, 43),
     (9, 44, 46), (10, 47, 49), (11, 50, 63), (12, 64, 67), (13, 68, 70), (14, 71, 71), (15, 72, 83),
     (16, 84, 85), (17, 86, 89), (18, 90, 92), (19, 93, 93), (20, 94, 96), (21, 97, 97),
@@ -118,14 +118,15 @@ SECTION_RANGES: list[tuple[int, int, int]] = [                                  
 # 류 2자리가 속한 부 번호를 반환 (목록 밖이면 None)
 # ==============================================================
 def section_of(chapter: str) -> int | None:
-    number: int = int(chapter) if chapter.isdigit() else 0                                               # "09" 같은 2자리 문자열을 정수로 바꿔 범위 비교
-    return next((section for section, first, last in SECTION_RANGES if first <= number <= last), None)   # 범위에 드는 첫 부 번호
+    number: int = int(chapter) if chapter.isdigit() else 0  # "09" 같은 2자리 문자열을 정수로 바꿔 범위 비교
+    # 범위에 드는 첫 부 번호
+    return next((section for section, first, last in SECTION_RANGES if first <= number <= last), None)
 
 
 # ==============================================================
 # 사람이 쓴 류 표기("9", "09", "제9류")를 2자리 문자열로 맞추고, 고를 수 있는 류가 아니면 빈 문자열
 # ==============================================================
 def normalize_chapter(value: str) -> str:
-    digits: str = "".join(ch for ch in str(value) if ch.isdigit())[:2]                                   # 숫자만 남기고 앞 두 자리만 사용
-    code: str = digits.zfill(2) if digits else ""                                                        # 한 자리 류는 앞에 0을 붙여 표의 키와 맞춤
-    return code if code in CHAPTER_NAMES and code not in RESERVED_CHAPTERS else ""                       # 목록 밖·유보 류는 버린다
+    digits: str = "".join(ch for ch in str(value) if ch.isdigit())[:2]              # 숫자만 남기고 앞 두 자리만 사용
+    code: str = digits.zfill(2) if digits else ""                                   # 한 자리 류는 앞에 0을 붙여 표의 키와 맞춤
+    return code if code in CHAPTER_NAMES and code not in RESERVED_CHAPTERS else ""  # 목록 밖·유보 류는 버린다

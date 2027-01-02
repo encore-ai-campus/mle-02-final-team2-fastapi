@@ -4,14 +4,14 @@
 데이터·스키마를 바꾸지 않고, 모델을 부르지 않습니다. WCO HS 해설서는 가져오지 않고 관세청 조회 주소만 만듭니다.
 """
 
-import logging                                                                 # 조회 실패는 종류만 남김
-from functools import lru_cache                                                # 같은 프로세스에서 한 번만 읽음
+import logging                   # 조회 실패는 종류만 남김
+from functools import lru_cache  # 같은 프로세스에서 한 번만 읽음
 
-from ..repository.trade_repository import TradeRepository                      # 이 패키지의 읽기 전용 조회
-from .hs_code_util import normalize_code                                       # 번호를 숫자만 남김
+from ..repository.trade_repository import TradeRepository  # 이 패키지의 읽기 전용 조회
+from .hs_code_util import normalize_code                   # 번호를 숫자만 남김
 
-RULE_KIND = "CLASSIFICATION_RULE"                                              # 통칙·부와 류의 주 원문
-CLIP_URL = "https://unipass.customs.go.kr/clip/hsinfosrch/"                    # 관세법령정보포털 품목 조회
+RULE_KIND = "CLASSIFICATION_RULE"                            # 통칙·부와 류의 주 원문
+CLIP_URL = "https://unipass.customs.go.kr/clip/hsinfosrch/"  # 관세법령정보포털 품목 조회
 
 
 # ==============================================================
@@ -70,7 +70,7 @@ def load_all() -> dict:
 def load_reference(units: list[str], hs6: str) -> dict | None:
     try:
         return read_reference(units, hs6)
-    except Exception as error:                                                  # DB 연결·권한 문제여도 화면은 계속 보여 줌
+    except Exception as error:                                                            # DB 연결·권한 문제여도 화면은 계속 보여 줌
         logging.getLogger(__name__).warning("문서 근거 자료를 읽지 못함: %s", type(error).__name__)
         return None
 
@@ -86,7 +86,8 @@ def read_reference(units: list[str], hs6: str) -> dict:
         rows: list[dict] = found["units"].get(squash(unit), [])
 
         if rows:
-            notes.append({"unit": unit, "text": "\n".join(row["chunk_body"] for row in rows), "url": rows[0].get("canonical_url") or ""})
+            notes.append({"unit": unit, "text": "\n".join(row["chunk_body"] for row in rows),
+                          "url": rows[0].get("canonical_url") or ""})
     cases: list[dict] = [case for case in found["cases"]
                          if hs6 in case["decision"].get("decided_hs6", []) and case["decision"].get("status") != "삭제"]
     return {"notes": notes, "cases": cases, "edition": found["edition"], "english": found["english"].get(hs6, "")}
@@ -114,11 +115,14 @@ def read_standard_items(code: str) -> tuple[dict, ...]:
     items: dict[str, dict] = {}
 
     for line in lines:
-        item: dict = items.setdefault(line["item_no"], {"name": line["name_ko"] or "", "title": line["item_name"] or "", "specs": {}})
+        item: dict = items.setdefault(line["item_no"], {"name": line["name_ko"] or "",
+                                                        "title": line["item_name"] or "", "specs": {}})
 
         if line["spec_name"]:
-            item["specs"].setdefault((line["spec_no"], line["spec_name"]), []).append(line["detail"] or line["spec_value"] or "")
-    return tuple(item | {"specs": [{"name": name, "values": values} for (_, name), values in item["specs"].items()]} for item in items.values())
+            item["specs"].setdefault((line["spec_no"], line["spec_name"]),
+                                     []).append(line["detail"] or line["spec_value"] or "")
+    return tuple(item | {"specs": [{"name": name, "values": values} for (_, name), values in item["specs"].items()]}
+                 for item in items.values())
 
 
 # ==============================================================
@@ -129,7 +133,7 @@ def standard_items(code: str) -> list[dict]:
         return []
     try:
         return list(read_standard_items(code))
-    except Exception as error:  # DB 연결·권한 문제여도 상담은 계속함
+    except Exception as error:                                                        # DB 연결·권한 문제여도 상담은 계속함
         logging.getLogger(__name__).warning("표준품명을 읽지 못함: %s", type(error).__name__)
         return []
 
@@ -143,7 +147,9 @@ def read_korean_rates(code: str) -> tuple[dict, ...]:
     repository = TradeRepository()
 
     try:
-        document: dict | None = repository.tariff_document("KOR", code[:6], "", repository.rates(repository.load_policy(), "KOR", code[:6]), code)
+        document: dict | None = repository.tariff_document("KOR", code[:6], "",
+                                                           repository.rates(repository.load_policy(), "KOR", code[:6]),
+                                                           code)
     finally:
         repository.close()
     rows: list[dict] = [*document["rates"], *(document.get("hidden_rates") or [])] if document else []
@@ -158,7 +164,7 @@ def korean_rate_rows(code: str) -> list[dict]:
         return []
     try:
         return list(read_korean_rates(code))
-    except Exception as error:  # DB 연결·권한 문제여도 화면은 계속 보여 줌
+    except Exception as error:                                                       # DB 연결·권한 문제여도 화면은 계속 보여 줌
         logging.getLogger(__name__).warning("관세율을 읽지 못함: %s", type(error).__name__)
         return []
 
@@ -178,7 +184,8 @@ def standard_questions(items: list[dict]) -> list[str]:
     asks: list[str] = []
 
     if len(names) > 1:
-        asks.append(f"관세청 표준품명: {', '.join(names[:8])}{f' 등 {len(names)}가지' if len(names) > 8 else ''} 가운데 어느 것인지 알려 주세요.")
+        asks.append(
+            f"관세청 표준품명: {', '.join(names[:8])}{f' 등 {len(names)}가지' if len(names) > 8 else ''} 가운데 어느 것인지 알려 주세요.")
     if specs := spec_names(items):
         asks.append(f"관세청 표준 규격 항목: {', '.join(specs)}")
     return asks
@@ -191,7 +198,9 @@ def standard_lines(items: list[dict]) -> list[str]:
     lines: list[str] = []
 
     for item in items:
-        lines.append(f"{item['name']} ({item['title']})" if item["title"] and item["title"] != item["name"] else item["name"])
-        lines += [f"    · {spec['name']}: {', '.join(spec['values'][:6])}{f' 등 {len(spec["values"])}가지' if len(spec['values']) > 6 else ''}"
-                  for spec in item["specs"]]
+        lines.append(f"{item['name']} ({item['title']})" if item["title"] and item["title"] != item["name"]
+                     else item["name"])
+        lines += [
+            f"    · {spec['name']}: {', '.join(spec['values'][:6])}{f' 등 {len(spec["values"])}가지' if len(spec['values']) > 6 else ''}"
+            for spec in item["specs"]]
     return [*lines, f"출처: {STANDARD_SOURCE}"] if lines else []

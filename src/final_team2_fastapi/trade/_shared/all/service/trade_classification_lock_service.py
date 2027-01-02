@@ -11,8 +11,8 @@ from difflib import SequenceMatcher
 from ..model.classification_state_model import STAGE_LABELS, ClassificationCase, ItemState, StageChange
 from ..model.rule_model import ChoiceAnswers
 
-LOCK_ORDER = ("CHAPTER", "HEADING", "SUBHEADING", "NATIONAL")     # 잠그는 단계 순서 (NOTE 는 류·호와 함께 다님)
-SAME_QUESTION = 0.8                                               # 이미 답한 질문과 같다고 보는 문장 유사도
+LOCK_ORDER = ("CHAPTER", "HEADING", "SUBHEADING", "NATIONAL")  # 잠그는 단계 순서 (NOTE 는 류·호와 함께 다님)
+SAME_QUESTION = 0.8                                            # 이미 답한 질문과 같다고 보는 문장 유사도
 
 
 # ==============================================================
@@ -43,7 +43,7 @@ def broken_stage(item: ItemState, removed: set[str]) -> str | None:
 def locks_of(choices: ChoiceAnswers | None) -> tuple[dict[str, dict], list[StageChange]]:
     case: ClassificationCase | dict = (choices or {}).get("case") or {}
 
-    if not case or ((case.get("carry") or {}).get("path") or {}).get("fallback"):   # 모델 실패로 이름만 찾은 판단은 잠그지 않음
+    if not case or ((case.get("carry") or {}).get("path") or {}).get("fallback"):            # 모델 실패로 이름만 찾은 판단은 잠그지 않음
         return {}, []
     now: set[str] = {" ".join(fact.split()) for fact in (choices or {}).get("facts") or []}
     removed: set[str] = set(case.get("facts") or []) - now
@@ -78,7 +78,8 @@ def locks_of(choices: ChoiceAnswers | None) -> tuple[dict[str, dict], list[Stage
 # 모든 분류 대상(참고용 구성품 제외)이 통과한 단계의 번호. 하나라도 빠지면 빈 집합(범위를 좁히지 않음)
 # ==============================================================
 def shared_codes(choices: ChoiceAnswers | None, stage: str) -> set[str]:
-    items: list[ItemState] = [item for item in (((choices or {}).get("case") or {}).get("items") or []) if not item["reference_only"]]
+    items: list[ItemState] = [item for item in (((choices or {}).get("case") or {}).get("items") or [])
+                              if not item["reference_only"]]
     locks: dict[str, dict] = locks_of(choices)[0]
     codes: list[str] = [(locks.get(item["item_id"]) or {}).get(stage, {}).get("code", "") for item in items]
     return set(codes) if codes and all(codes) else set()
@@ -93,7 +94,8 @@ def locked_resume(choices: ChoiceAnswers | None, stage: str, typed: bool, order:
         return "CHAPTER"
     floor: str = "CHAPTER"
 
-    for level, next_stage in (("CHAPTER", "HEADING"), ("HEADING", "SUBHEADING"), ("SUBHEADING", "NATIONAL"), ("NATIONAL", "DONE")):
+    for level, next_stage in (("CHAPTER", "HEADING"), ("HEADING", "SUBHEADING"), ("SUBHEADING", "NATIONAL"),
+                              ("NATIONAL", "DONE")):
         if shared_codes(choices, level):
             floor = next_stage
 
@@ -115,4 +117,5 @@ def asked_before(question: str, history: list) -> bool:
 # 선정·해제 이력 한 줄
 # ==============================================================
 def selected_change(turn: int, item: str, stage: str, code: str, reason: str) -> StageChange:
-    return {"turn": turn, "item": item, "stage": stage, "action": "selected", "code": code, "reason": reason or STAGE_LABELS[stage]}
+    return {"turn": turn, "item": item, "stage": stage, "action": "selected", "code": code,
+            "reason": reason or STAGE_LABELS[stage]}
