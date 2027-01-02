@@ -511,7 +511,7 @@ class TradeRepository:
 
     # ==============================================================
     # 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회, 정책이 허용한 원천, 기준일에 유효한 줄)
-    # 네 패키지가 같은 열 이름과 순서로 돌려준다. 규격이 없는 품명은 규격 열이 비어 있는 한 줄. 분류 판단에는 쓰지 않는다
+    # 두 패키지가 같은 열 이름과 순서로 돌려준다. 규격이 없는 품명은 규격 열이 비어 있는 한 줄. 분류 판단에는 쓰지 않는다
     # ==============================================================
     def standard_item_lines(self, policy: DataUsagePolicy, hs_code: str, as_of: str | None = None) -> list[dict]:
         return self.select("select_standard_items", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(STANDARD_ITEM,

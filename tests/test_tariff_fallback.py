@@ -8,7 +8,7 @@ import pytest  # 테스트 도구
 from final_team2_fastapi.trade.engines.simple_project_graph.service.data_usage_service import (  # 세율 사용 정책
     DataUsagePolicy, read_with_fallback)
 
-ENGINES = ["simple", "simple_graph", "simple_project", "simple_project_graph"]  # 네 엔진
+ENGINES = ["simple_project", "simple_project_graph"]  # 두 엔진
 
 
 # ==============================================================
@@ -60,7 +60,7 @@ def test_rows_are_read_at_year_end_and_marked():
 
 
 # ==============================================================
-# 네 엔진 모두 대체 조회를 쓰는지
+# 두 엔진 모두 대체 조회를 쓰는지
 # ==============================================================
 @pytest.mark.parametrize("engine", ENGINES)
 def test_every_engine_reads_with_fallback(engine):

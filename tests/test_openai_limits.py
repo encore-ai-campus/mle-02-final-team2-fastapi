@@ -9,8 +9,8 @@ from final_team2_fastapi.main import app                                        
 from final_team2_fastapi.service import llm_select, trade_engine, trade_jobs     # LLM 선택, 엔진, 작업 큐
 from final_team2_fastapi.service.api_error import ApiError                       # 코드가 있는 오류
 from final_team2_fastapi.trade.common import openai_usage                        # 사용량 집계
-# simple 엔진 검색
-from final_team2_fastapi.trade.engines.simple.service.trade_search_service import TradeSearchService as SimpleSearch
+# Oracle 엔진 검색
+from final_team2_fastapi.trade.engines.simple_project.service.trade_search_service import TradeSearchService as OracleSearch
 from final_team2_fastapi.trade.engines.simple_project_graph import llm_provider  # LLM 설정
 # 기본 엔진 검색
 from final_team2_fastapi.trade.engines.simple_project_graph.service.trade_search_service import TradeSearchService
@@ -128,7 +128,7 @@ def test_broken_usage_file_blocks_openai(monkeypatch, usage_file):
 # ==============================================================
 # 임베딩 상한을 넘으면 키워드 검색만 하는지
 # ==============================================================
-@pytest.mark.parametrize("service", [SimpleSearch, TradeSearchService])
+@pytest.mark.parametrize("service", [OracleSearch, TradeSearchService])
 def test_embedding_limit_keeps_keyword_search(monkeypatch, service):
     monkeypatch.setenv("TRADE_EMBEDDING_MODEL", "openai")
     monkeypatch.setenv("TRADE_OPENAI_EMBED_DAILY_LIMIT", "0")

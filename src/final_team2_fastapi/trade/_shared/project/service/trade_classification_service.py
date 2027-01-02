@@ -10,7 +10,7 @@ LLM 이 뽑은 사실(포장·결합 형태 등)은 질문 원문에 그 문구�
 소매용 세트 요건과 본질적 특성의 법적 기준은 서비스에 적재된 공식 근거가 아직 없어 판정하지 않고,
 해당 유형은 항상 조건부(CONDITIONAL)로 답하게 합니다.
 
-이 파일은 simple_project·simple_project_graph 에서 같다. simple·simple_graph 는 질문 분석에 개념·비교 필드가 없어 그 분기만 뺐다.
+이 파일은 simple_project·simple_project_graph 에서 같다.
 """
 
 import re                              # 확정 어조 표현을 정규식으로 찾음

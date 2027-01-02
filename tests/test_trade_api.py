@@ -146,11 +146,11 @@ def test_openapi_file_is_current():
 
 
 # ==============================================================
-# 이어 묻기가 네 엔진 모두에 전달되는지
+# 이어 묻기가 두 엔진 모두에 전달되는지
 # ==============================================================
 @pytest.mark.parametrize("name", trade_engine.ENGINES)
 def test_follow_up_reaches_engine(monkeypatch, name):
-    """이어서 답하면 앞 질문과 앞 답 묶음이 엔진에 전달되는지 (네 엔진 모두)."""
+    """이어서 답하면 앞 질문과 앞 답 묶음이 엔진에 전달되는지 (두 엔진 모두)."""
     monkeypatch.setenv("TRADE_ENGINE", name)
     controller, _ = trade_engine._controller()
     function = "answer_trade_graph_question" if name.endswith("graph") else "answer_trade_question"

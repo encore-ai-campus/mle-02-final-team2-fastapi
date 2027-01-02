@@ -24,7 +24,7 @@ from ..detail_log import DetailLogCallback, log_exception, write     # 상세 �
 from ..llm_provider import create_local_chat_model, is_local_answer  # 화면에서 고른 답변 LLM
 from ..performance import PerformanceCallback                        # LLM 호출 시간·토큰 측정 callback                                                                                                # 질문 분석·근거 검증 모델 이름
 from ..model.agent_state_model import QuestionReference              # 기준일 정보 자료형
-# 의도 기준 (네 패키지 같음)
+# 의도 기준 (두 패키지 같음)
 from .question_intent_service import INTENT_PROMPT, LOOKUPS, NAMES_HEADER, Intent, settle_intents, topics_for
 from .trade_rate_guide_service import FROM_PARTNER, asks_other_fta
 

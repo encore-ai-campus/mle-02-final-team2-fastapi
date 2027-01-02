@@ -1,4 +1,4 @@
-"""엔진 4개의 모든 모듈이 import 되는지, 같은 파일이 두 벌 있지 않은지 확인한다. 외부 접속은 하지 않는다."""
+"""엔진 2개의 모든 모듈이 import 되는지, 같은 파일이 두 벌 있지 않은지 확인한다. 외부 접속은 하지 않는다."""
 
 import hashlib            # 파일 내용 해시
 import importlib          # 모듈 import
@@ -7,7 +7,7 @@ from pathlib import Path  # 파일 경로
 import pytest  # 테스트 도구
 
 TRADE = Path(__file__).resolve().parents[1] / "src" / "final_team2_fastapi" / "trade"  # 엔진 소스 폴더
-ENGINES = ("simple", "simple_graph", "simple_project", "simple_project_graph")         # 네 엔진
+ENGINES = ("simple_project", "simple_project_graph")                                   # 두 엔진
 
 
 # ==============================================================

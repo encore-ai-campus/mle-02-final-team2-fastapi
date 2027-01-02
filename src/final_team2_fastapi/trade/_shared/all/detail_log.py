@@ -18,7 +18,7 @@ Langfuse 는 시간·토큰·구조만 보고(원문은 tracing.py 가 전송 �
 - TRADE_DETAIL_LOG_KEEP_DAYS(기본 30)일이 지난 날짜 폴더에서 이 모듈이 만든 파일만 지운다(0 이면 지우지 않음). 기존 로그는 건드리지 않는다.
 - TRADE_DETAIL_LOG_DIR 로 폴더를 바꿀 수 있다. 모든 파일은 UTF-8.
 
-이 파일은 네 패키지에서 내용이 같다. 실행 경계 기록은 tracing.traced 를 쓰는 실전 패키지에서만 나온다.
+이 파일은 두 패키지에서 내용이 같다. 실행 경계 기록은 tracing.traced 를 쓰는 실전 패키지에서만 나온다.
 """
 
 import contextvars
@@ -45,7 +45,7 @@ from .performance import append_line, call_purpose, current_record
 logger = logging.getLogger(__name__)
 
 WRITE_LOCK = threading.Lock()                                                 # 여러 요청이 같은 파일에 줄을 섞어 쓰지 않도록 직렬화
-HAS_TRACING = importlib.util.find_spec(f"{__package__}.tracing") is not None  # simple·simple_graph 는 추적 모듈이 없다
+HAS_TRACING = importlib.util.find_spec(f"{__package__}.tracing") is not None  # 추적 모듈이 있는 패키지인지
 # 이 모듈이 만드는 파일(보관 정책은 이것만 지운다)
 OWN_FILES = ("execution.log", "execution.jsonl", "guardrails.log", "guardrails.jsonl", "prompt.log", "prompt.jsonl")
 BACKUPS = 3                                                                   # 용량 초과 시 남기는 이전 파일 수(.1 ~ .3)
@@ -173,7 +173,7 @@ def classify_error(error: BaseException) -> str:
 def current_trace_id() -> str | None:
     record = current_record.get()
 
-    if record is not None and getattr(record, "trace_id", None):  # simple·simple_graph 기록에는 trace_id 가 없음
+    if record is not None and getattr(record, "trace_id", None):  # 추적 밖의 기록에는 trace_id 가 없음
         return record.trace_id
 
     if not HAS_TRACING:
