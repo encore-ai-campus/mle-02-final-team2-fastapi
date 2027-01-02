@@ -13,9 +13,9 @@ import sys       # 터미널 출력 인코딩을 UTF-8로 설정
 # 공통 환경 설정 로딩과 요청 로그 형식
 from final_team2_fastapi.trade.common.query_log_config import configure_terminal_logging, load_project_environment
 
-from .config import DATA_SOURCE_FOOTER, DATA_SOURCE_NOTICE                  # 데이터 출처·이용 조건 안내
+from final_team2_fastapi.trade.core.config import DATA_SOURCE_FOOTER, DATA_SOURCE_NOTICE  # 데이터 출처·이용 조건 안내
 from .engine import ENGINE
-from .controller.trade_graph_controller import answer_trade_graph_question  # CLI와 Streamlit이 사용하는 단일 질문 처리 진입점
+from .controller.trade_graph_controller import answer_trade_graph_question                # CLI와 Streamlit이 사용하는 단일 질문 처리 진입점
 
 APP_LOGGERS = ("final_team2_fastapi.trade",)
 

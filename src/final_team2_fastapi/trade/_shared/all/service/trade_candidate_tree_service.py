@@ -16,7 +16,7 @@ from contextvars import copy_context
 
 from pydantic import BaseModel, Field
 
-from ..config import RULE_MAX_CHAPTERS
+from final_team2_fastapi.trade.core.config import RULE_MAX_CHAPTERS
 from final_team2_fastapi.trade.core.llm_provider import is_local_answer
 from final_team2_fastapi.trade.core.model.candidate_tree_model import CandidateTree, TreeNode, TreeQuestion
 from final_team2_fastapi.trade.core.model.classification_state_model import (STAGE_LABELS, ClassificationCase,

@@ -24,29 +24,31 @@ import json  # 요청 기록을 JSON Lines의 한 행으로 직렬화
 # 프로젝트 환경 설정 로드와 요청 로그 컨텍스트, 진입점 요청 로그 데코레이터
 from final_team2_fastapi.trade.common.query_log_config import load_project_environment, log_request, logged_request
 
-from ..config import LOG_MODULE, LOG_PROJECT, trace_log_path               # 업무·실행 모듈 이름 및 로컬 요청·쿼리 기록 위치
-from final_team2_fastapi.trade.core import mlflow_trace                    # 가지 질문 전체를 한 Trace 로 묶음
+from ..config import LOG_MODULE
+from final_team2_fastapi.trade.core.config import LOG_PROJECT, trace_log_path                  # 업무·실행 모듈 이름 및 로컬 요청·쿼리 기록 위치
+from final_team2_fastapi.trade.core import mlflow_trace                                        # 가지 질문 전체를 한 Trace 로 묶음
 from ..engine import ENGINE
-from final_team2_fastapi.trade.core.llm_provider import answer_llm         # 이 요청이 쓴 답변 LLM
+from final_team2_fastapi.trade.core.llm_provider import answer_llm                             # 이 요청이 쓴 답변 LLM
 # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
 from ..tracing import (OpenAI, describe_request, note_result, note_span, record_text, request_trace, trace_branch,
                        trace_request)
 # 중간 상담이면 번호를 다시 조회하지 않음
 from ..service.trade_candidate_tree_service import (BranchReply, ask_branch, branch_context, branch_reply, guard_text,
                                                     is_asking, plain_reply, reply_text, unknown_numbers, with_history)
-from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers  # 결과 화면에서 사용자가 고른 답
-from ..model.agent_state_model import SearchReuse, TradeState              # Workflow 최종 State 자료형과 앞 차례 검색 결과
+from final_team2_fastapi.trade.core.model.rule_model import ChoiceAnswers                      # 결과 화면에서 사용자가 고른 답
+from ..model.agent_state_model import SearchReuse, TradeState                                  # Workflow 최종 State 자료형과 앞 차례 검색 결과
 # 날짜별 로그 파일 준비와 요청 성능 기록
-from ..performance import finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance
-from ..model.trade_result_model import TradeResult                         # 화면·CLI 에 돌려주는 결과 자료형
-from ..service.trade_answer_service import CITATION, TradeAnswerService    # 답변 생성과 답변에서 인용 ID를 찾는 정규식
-from ..service.trade_graph_search_service import TradeGraphSearchService   # Graph Agent의 관계 탐색과 Neo4j 원문 연결
-from ..service.trade_guard_service import TradeGuardService                # 질문·근거·검증된 답변의 안전 검사
-from ..service.trade_planner_service import TradePlannerService            # 질문 분석·검색 계획과 재검색 계획
-from ..repository.trade_repository import TradeRepository                  # Neo4j 검색 원문과 정책·세율 조회
-from ..service.trade_search_service import TradeSearchService              # Neo4j 검색과 HS 후보 선택
-from ..service.trade_verification_service import TradeVerificationService  # 답변 정책·근거 대조와 후보 오인 검사
-from ..service.trade_workflow_service import TradeWorkflowService          # StateGraph 노드 등록과 Agent 실행
+from final_team2_fastapi.trade.core.performance import (finish_performance, log_request_start, new_work_id,
+                                                        prepare_log_files, start_performance)
+from ..model.trade_result_model import TradeResult                                             # 화면·CLI 에 돌려주는 결과 자료형
+from ..service.trade_answer_service import CITATION, TradeAnswerService                        # 답변 생성과 답변에서 인용 ID를 찾는 정규식
+from ..service.trade_graph_search_service import TradeGraphSearchService                       # Graph Agent의 관계 탐색과 Neo4j 원문 연결
+from ..service.trade_guard_service import TradeGuardService                                    # 질문·근거·검증된 답변의 안전 검사
+from ..service.trade_planner_service import TradePlannerService                                # 질문 분석·검색 계획과 재검색 계획
+from ..repository.trade_repository import TradeRepository                                      # Neo4j 검색 원문과 정책·세율 조회
+from ..service.trade_search_service import TradeSearchService                                  # Neo4j 검색과 HS 후보 선택
+from ..service.trade_verification_service import TradeVerificationService                      # 답변 정책·근거 대조와 후보 오인 검사
+from ..service.trade_workflow_service import TradeWorkflowService                              # StateGraph 노드 등록과 Agent 실행
 
 logger = logging.getLogger(__name__)  # 공통 요청 처리의 실패 단계와 자원 정리 시간을 남기는 로거
 

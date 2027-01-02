@@ -10,6 +10,7 @@ from types import SimpleNamespace  # 가짜 저장소
 
 import pytest  # 테스트 도구
 
+from final_team2_fastapi.trade.core import config as paths         # 로그 경로
 from final_team2_fastapi.trade.core.engine import Engine, current  # 실행 중인 엔진
 
 ROOT = Path(__file__).resolve().parents[1]            # 저장소 루트
@@ -44,16 +45,16 @@ def engine_module(engine: str, name: str):
                                             ("simple_project_graph", "replay.cypher")])
 def test_log_paths(monkeypatch, engine, replay):
     monkeypatch.delenv("TRADE_LOG_SUBDIR", raising=False)
-    config = engine_config(engine)
     base = ROOT / "logs" / "trade_compliance_assistant" / engine / "pytest"
     day = date(2027, 1, 2)
-    replay_path = config.sql_log_path if replay.endswith("sql") else config.cypher_log_path
+    replay_path = paths.sql_log_path if replay.endswith("sql") else paths.cypher_log_path
 
-    assert config.LOG_MODULE == engine
-    assert config.performance_log_path(day) == base / "2027-01-02" / "performance.log"
-    assert config.error_log_path(day) == base / "2027-01-02" / "error.log"
-    assert replay_path(day) == base / "2027-01-02" / replay
-    assert config.trace_log_path() == base / "trace.jsonl"
+    assert engine_config(engine).LOG_MODULE == engine
+    with engine_module(engine, "engine").ENGINE.use():
+        assert paths.performance_log_path(day) == base / "2027-01-02" / "performance.log"
+        assert paths.error_log_path(day) == base / "2027-01-02" / "error.log"
+        assert replay_path(day) == base / "2027-01-02" / replay
+        assert paths.trace_log_path() == base / "trace.jsonl"
 
 
 # ==============================================================
@@ -122,7 +123,7 @@ def test_search_corpus_is_not_shared(monkeypatch, shared_modules):
     built = []
 
     for name in ENGINES * 2:                                                                    # 번갈아 두 번: 다시 읽을 때도 자기 값
-        with Engine(name, None).use():
+        with Engine(name, None, "oracle").use():
             service = object.__new__(search.TradeSearchService)
             service.repository = SimpleNamespace(load_chunks=lambda policy, name=name: [name],
                                                  load_hs_headings=lambda policy: [])
@@ -153,7 +154,7 @@ def test_reference_caches_are_not_shared(shared_modules):
     seen = []
 
     for name in ENGINES * 2:
-        with Engine(name, lambda name=name: fake_repository(name)).use():
+        with Engine(name, lambda name=name: fake_repository(name), "oracle").use():
             seen.append((reference.standard_items("8507600000")[0]["name"],
                          reference.korean_rate_rows("8507600000")[0]["engine"],
                          reference.load_reference([], "850760")["edition"]))

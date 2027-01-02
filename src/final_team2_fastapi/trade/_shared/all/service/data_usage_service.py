@@ -9,7 +9,7 @@
 """
 
 import re                                                                         # 조건부 관세율의 적용 연도 형식 확인
-from ..model.agent_state_model import DataRestriction                             # 데이터 사용 제한 자료형
+from final_team2_fastapi.trade.core.model.state_model import DataRestriction      # 데이터 사용 제한 자료형
 from final_team2_fastapi.trade.core.model.evidence_model import EvidenceDocument  # 근거 문서 자료형
 
 # 데이터 종류 (공통코드 DATA_KIND)

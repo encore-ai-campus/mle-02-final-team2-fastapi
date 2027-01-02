@@ -1,4 +1,4 @@
-"""요청 한 건의 성능 기록: 단계별 시간과 Neo4j·LLM·임베딩 호출 수·누적 시간을 performance.log 에 남깁니다.
+"""요청 한 건의 성능 기록: 단계별 시간과 Oracle·Neo4j·LLM·임베딩 호출 수·누적 시간을 performance.log 에 남깁니다.
 
 기록은 요청 안의 값만 모읍니다(질문·프롬프트·답변 원문과 접속 정보는 담지 않음). 측정하지 못한 값은 만들지 않고 None 으로 둡니다.
 호출 시간 합계는 병렬로 겹친 구간을 따로 줄이지 않으므로 total_seconds 보다 클 수 있습니다.
@@ -22,12 +22,14 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import LLMResult
 
-from final_team2_fastapi.trade.common.query_log_config import (CYPHER_FILE_LOGGER_NAME, RequestLog,
-                                                               attach_cypher_file_handler, format_request_start,
+from final_team2_fastapi.trade.common.query_log_config import (CYPHER_FILE_LOGGER_NAME, RequestLog, SQL_LOGGER_NAME,
+                                                               attach_cypher_file_handler, attach_query_log_handlers,
+                                                               detach_query_log_handlers, format_request_start,
                                                                format_request_summary)
 
 from final_team2_fastapi.trade.core import mlflow_trace  # 잰 시간을 MLflow 에도 기록 (꺼져 있으면 아무 일도 안 함)
-from .config import LOG_MODULE, cypher_log_path, error_log_path, log_day_dir, performance_log_path
+from .config import cypher_log_path, error_log_path, log_day_dir, performance_log_path, sql_log_path
+from .engine import current
 
 logger = logging.getLogger(__name__)
 
@@ -73,12 +75,21 @@ last_request_id: str | None = None  # 가장 최근에 시작한 요청 ID. 실�
 
 
 # ==============================================================
-# 날짜가 바뀌면 오늘 폴더의 replay.cypher 로 파일 처리기를 옮긴다 (Neo4j 전용이라 SQL 로그 파일은 만들지 않는다)
-#   입력: 현재 요청 로그(START 블록을 새 파일에도 남기기 위해 사용), 시험용 날짜
-#   Common 의 공개 함수만 쓰며 같은 날에는 아무것도 바꾸지 않는다.
+# 날짜가 바뀌면 오늘 폴더의 재실행 로그로 파일 처리기를 옮긴다 (Oracle 은 replay.sql, Neo4j 는 replay.cypher)
+#   입력: 현재 요청 로그(START 블록을 새 파일에도 남기기 위해 사용), 시험용 날짜. 같은 날에는 아무것도 바꾸지 않는다.
 # ==============================================================
 def prepare_log_files(request: RequestLog, *, today: date | None = None) -> None:
-    cypher_path: Path = cypher_log_path(today).resolve()                           # 오늘 날짜 폴더의 Cypher 재실행 로그
+    if current().database == "neo4j":
+        prepare_cypher_log(request, today)
+    else:
+        prepare_sql_log(request, today)
+
+
+# ==============================================================
+# Cypher 재실행 로그 처리기를 오늘 파일로 맞춤
+# ==============================================================
+def prepare_cypher_log(request: RequestLog, today: date | None) -> None:
+    cypher_path: Path = cypher_log_path(today).resolve()                  # 오늘 날짜 폴더의 Cypher 재실행 로그
     cypher_logger = logging.getLogger(CYPHER_FILE_LOGGER_NAME)
     # 날짜가 지난 Cypher 파일 처리기
     old = [handler for handler in cypher_logger.handlers
@@ -92,6 +103,21 @@ def prepare_log_files(request: RequestLog, *, today: date | None = None) -> None
         request.started_kinds.discard("cypher")  # 날짜가 바뀐 경우에만 START 를 새 파일에 다시 남긴다
 
     attach_cypher_file_handler(cypher_path)  # 이미 오늘 파일이면 그대로 둔다
+
+
+# ==============================================================
+# SQL 재실행 로그 처리기를 오늘 파일로 맞춤
+# ==============================================================
+def prepare_sql_log(request: RequestLog, today: date | None) -> None:
+    sql_path: Path = sql_log_path(today).resolve()                     # 오늘 날짜 폴더의 SQL 로그
+    attached = [Path(handler.baseFilename) for handler in logging.getLogger(SQL_LOGGER_NAME).handlers
+                if isinstance(handler, RotatingFileHandler)]           # 이미 붙어 있는 SQL 파일 처리기 경로
+
+    if attached != [sql_path]:                                         # 처음이거나 날짜가 바뀐 경우
+        if attached:
+            detach_query_log_handlers()                                # 전날 파일 처리기를 닫는다
+        request.started_kinds.discard("sql")                           # 새 파일에도 이 요청의 START 블록이 남게 한다
+        attach_query_log_handlers(terminal=False, file_path=sql_path)  # 오늘 폴더에 파일 처리기를 붙인다
 
 
 # ==============================================================
@@ -126,7 +152,7 @@ def finish_performance(record: PerformanceRecord, result_status: str | None, err
     try:
         with record.lock:
             line: dict = {
-                "kind": record.kind, "request_id": record.request_id, "project": LOG_MODULE,
+                "kind": record.kind, "request_id": record.request_id, "project": current().name,
                 "started_at": f"{record.started_at:%Y-%m-%d %H:%M:%S}",
                 "ended_at": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
                 "total_seconds": round(perf_counter() - record.started, 3),
@@ -144,11 +170,11 @@ def finish_performance(record: PerformanceRecord, result_status: str | None, err
                               "input_tokens": record.embedding_tokens},
                 "guardrails": guard_summary(record.guard_checks), "guardrails_detail": record.guard_checks,
                 "workflow_breakdown": workflow_breakdown(record)}
-        append_line(performance_log_path(), line)                                             # 요청 성능 한 줄
+        append_line(performance_log_path(), line)                                                 # 요청 성능 한 줄
 
         if error:
             append_line(error_log_path(), {"time": f"{datetime.now():%Y-%m-%d %H:%M:%S}", "kind": record.kind,
-                                           "request_id": record.request_id, "project": LOG_MODULE,
+                                           "request_id": record.request_id, "project": current().name,
                                            "error_type": type(error).__name__})  # 오류 문구는 비밀값이 섞일 수 있어 종류만 남긴다
 
         if record.kind == "request":                                          # 앱 시작 준비 같은 작업은 요약하지 않는다
@@ -169,12 +195,14 @@ def log_request_start(request_id: str, mode: str, question: str | None) -> None:
 #   질문·답변·근거 원문은 넣지 않으며 Common 의 format_request_summary 가 형식을 만든다.
 # ==============================================================
 def request_summary(record: PerformanceRecord, result_status: str | None, error: BaseException | None) -> str:
+    graph: bool = current().database == "neo4j"
     return format_request_summary(
         request_id=record.request_id, status=result_status or (f"오류({type(error).__name__})" if error else "-"),
         total_seconds=perf_counter() - record.started, agents=record.agents, guard_checks=record.guard_checks,
-        verification=record.verification, recovery=record.recovery, query_kind="Cypher",
-        query_calls=record.cypher_calls, query_seconds=record.cypher_seconds, log_dir=log_day_dir(),
-        log_files=("replay.cypher", "performance.log", "trace.jsonl"),
+        verification=record.verification, recovery=record.recovery, query_kind="Cypher" if graph else "SQL",
+        query_calls=record.cypher_calls if graph else record.sql_calls,
+        query_seconds=record.cypher_seconds if graph else record.sql_seconds, log_dir=log_day_dir(),
+        log_files=("replay.cypher" if graph else "replay.sql", "performance.log", "trace.jsonl"),
         trace_id=record.trace_id, trace_tool="MLflow" if (record.trace_id or "").startswith(mlflow_trace.TRACE_PREFIX)
         else "Langfuse")
 
@@ -202,7 +230,9 @@ def add_stage(name: str, seconds: float) -> None:
 # ==============================================================
 # SQL 실행 시간 누적
 # ==============================================================
-def add_sql(seconds: float) -> None:
+def add_sql(seconds: float, name: str = "query", rows: int | None = None) -> None:
+    mlflow_trace.done(f"oracle.{name}", "retriever", seconds, result_count=rows)
+
     if (record := current_record.get()) is not None:
         with record.lock:
             record.sql_calls += 1

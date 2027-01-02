@@ -26,14 +26,15 @@ from final_team2_fastapi.trade.core.model.evidence_model import (CaseDocument, N
 from final_team2_fastapi.trade.core.model.search_model import ChunkRow, HsHeadingRow              # 청크·HS 품명 SQL 행 자료형
 from final_team2_fastapi.trade.core.model.tariff_model import RateSqlRow, TariffRateRow           # 관세율 SQL 행과 항목별 묶음 자료형
 
-from ..performance import add_sql                           # 요청별 Oracle 호출 횟수·시간 누적
-from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES,
-                      RRF_C,
-                      sql_log_path)                         # 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
+from final_team2_fastapi.trade.core.performance import add_sql                             # 요청별 Oracle 호출 횟수·시간 누적
+from ..config import DB_SCHEMA, DENIED_DB_USERS
+# 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
+from final_team2_fastapi.trade.core.config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS,
+                                                   MAX_TARIFF_LINES, RRF_C, sql_log_path)
 from ..service.data_usage_service import mark_fallback
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                           STANDARD_ITEM,
-                                          DataUsagePolicy)  # 데이터 사용 정책 판정
+                                          DataUsagePolicy)                                 # 데이터 사용 정책 판정
 
 logger = logging.getLogger(__name__)
 
