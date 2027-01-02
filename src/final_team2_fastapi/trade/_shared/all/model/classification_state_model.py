@@ -9,17 +9,20 @@
 JSON 으로 바꿀 수 있는 값만 써서 화면과 평가 도구가 같은 상태를 다음 차례에 넘길 수 있습니다.
 """
 
-from typing import Literal, NotRequired, TypedDict                              # TypedDict 선언과 고정 문자열
+from typing import Literal, NotRequired, TypedDict  # TypedDict 선언과 고정 문자열
 
 from .rule_model import AnsweredQuestion, RulePath, SplitQuestion  # 규정 단계 경로, 물품 사실 질문, 질문·답 한 건
 
 Stage = Literal["ITEM", "CHAPTER", "NOTE", "HEADING", "SUBHEADING", "NATIONAL", "DONE"]
-Status = Literal["ASKING", "HELD", "READY", "DONE"]                # 질문 중 / 판단 보류 / 조건을 모두 확인했고 검증 전 / 최종 제안
-Role = Literal["SINGLE", "WHOLE", "PART"]                          # 단품 / 세트·결합 물품 전체 / 구성품
+Status = Literal["ASKING", "HELD", "READY", "DONE"]                                      # 질문 중 / 판단 보류 / 조건을 모두 확인했고 검증 전 / 최종 제안
+Role = Literal["SINGLE", "WHOLE", "PART"]                                                # 단품 / 세트·결합 물품 전체 / 구성품
 
+# 화면 단계 이름
 STAGE_LABELS: dict[str, str] = {"ITEM": "물품 분석", "CHAPTER": "류 선정", "NOTE": "주·해석 규정 검토", "HEADING": "호 선정",
-                                "SUBHEADING": "소호 선정", "NATIONAL": "한국 세번 선정", "DONE": "최종 제안 번호"}  # 화면 단계 이름
-STAGE_DIGITS: dict[str, int] = {"ITEM": 0, "CHAPTER": 2, "NOTE": 2, "HEADING": 4, "SUBHEADING": 6, "NATIONAL": 10, "DONE": 10}  # 단계가 정하는 자릿수
+                                "SUBHEADING": "소호 선정", "NATIONAL": "한국 세번 선정", "DONE": "최종 제안 번호"}
+# 단계가 정하는 자릿수
+STAGE_DIGITS: dict[str, int] = {"ITEM": 0, "CHAPTER": 2, "NOTE": 2, "HEADING": 4, "SUBHEADING": 6, "NATIONAL": 10,
+                                "DONE": 10}
 
 
 # ==============================================================
@@ -30,11 +33,11 @@ class StageDecision(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    code: str                                                      # 숫자만 (류 2, 호 4, 소호 6, 세번 10자리)
-    name: str                                                      # 품명
-    reason: str                                                    # 선정 이유
-    grounds: list[str]                                             # 근거 이름: 규정 단위, 관세율표 번호, 연결된 고시 연번
-    facts: list[str]                                               # 근거가 된 물품 사실 문구 (질문·답에 실제로 있는 말)
+    code: str           # 숫자만 (류 2, 호 4, 소호 6, 세번 10자리)
+    name: str           # 품명
+    reason: str         # 선정 이유
+    grounds: list[str]  # 근거 이름: 규정 단위, 관세율표 번호, 연결된 고시 연번
+    facts: list[str]    # 근거가 된 물품 사실 문구 (질문·답에 실제로 있는 말)
 
 
 # ==============================================================
@@ -45,9 +48,9 @@ class StageCandidate(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    code: str                                                      # 숫자만
-    name: str                                                      # 품명
-    reason: str                                                    # 모델이 적은 이유
+    code: str    # 숫자만
+    name: str    # 품명
+    reason: str  # 모델이 적은 이유
 
 
 # ==============================================================
@@ -58,9 +61,9 @@ class ExcludedCandidate(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    code: str                                                      # 숫자만
-    reason: str                                                    # 빠진 이유
-    quote: str                                                     # 근거가 된 규정 원문이나 물품 사실
+    code: str    # 숫자만
+    reason: str  # 빠진 이유
+    quote: str   # 근거가 된 규정 원문이나 물품 사실
 
 
 # ==============================================================
@@ -71,10 +74,10 @@ class StageCondition(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    stage: Stage                                                   # 이 조건이 막고 있는 단계
-    text: str                                                      # 확인할 물품 사실
-    status: Literal["OPEN", "UNKNOWN"]                             # 아직 답하지 않음 / 모른다고 답함
-    codes: list[str]                                               # 답에 따라 이어지는 번호
+    stage: Stage                        # 이 조건이 막고 있는 단계
+    text: str                           # 확인할 물품 사실
+    status: Literal["OPEN", "UNKNOWN"]  # 아직 답하지 않음 / 모른다고 답함
+    codes: list[str]                    # 답에 따라 이어지는 번호
 
 
 # ==============================================================
@@ -85,9 +88,9 @@ class EvidenceCode(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    code: str                                                      # 고시 원문의 표기 그대로
-    entry_no: int                                                  # 고시 연번
-    name: str                                                      # 고시가 결정한 물품 이름
+    code: str      # 고시 원문의 표기 그대로
+    entry_no: int  # 고시 연번
+    name: str      # 고시가 결정한 물품 이름
 
 
 # ==============================================================
@@ -98,9 +101,9 @@ class StageProposal(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    hsk10: str                                                     # 한국 세번 10자리
-    hs6: str                                                       # 소호 6자리
-    name: str                                                      # 세번 품명
+    hsk10: str  # 한국 세번 10자리
+    hs6: str    # 소호 6자리
+    name: str   # 세번 품명
 
 
 # ==============================================================
@@ -111,12 +114,12 @@ class StageChange(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    turn: int                                                      # 답변 차례
-    item: str                                                      # 분류 대상 이름
-    stage: str                                                     # 단계
-    action: Literal["selected", "reopened"]                        # 선정 / 잠금 해제
-    code: str                                                      # 번호
-    reason: str                                                    # 이유
+    turn: int                                # 답변 차례
+    item: str                                # 분류 대상 이름
+    stage: str                               # 단계
+    action: Literal["selected", "reopened"]  # 선정 / 잠금 해제
+    code: str                                # 번호
+    reason: str                              # 이유
 
 
 # ==============================================================
@@ -127,24 +130,24 @@ class ItemState(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    item_id: str                                                   # 상담 안에서 쓰는 번호 (I1, I2 …)
-    name: str                                                      # 물품·구성품 이름
-    role: Role                                                     # 분류 대상의 구실
-    reference_only: bool                                           # 세트·결합 물품의 구성품이라 참고로만 보는지
-    stage: Stage                                                   # 지금 판단하는 단계
-    status: Status                                                 # 질문·보류·검증 전·완료
-    rules: list[str]                                               # 검토한 규정과 결과
-    candidates: list[StageCandidate]                               # 현재 단계의 AI 예상 번호
-    options: list[StageCandidate]                                  # 현재 단계의 하위 번호 전체(활성 후보)
-    reference_candidates: list[StageCandidate]                     # 현재 단계보다 아래의 미확인 참고 번호
-    selected: dict[str, StageDecision]                             # {단계: 선정한 번호}
-    excluded: list[ExcludedCandidate]                              # 제외된 번호
-    conditions: list[StageCondition]                               # 남은 필수 조건
-    hold_reason: str                                               # 보류 사유 코드. 보류가 아니면 빈 문자열
-    hold_text: str                                                 # 화면에 보일 보류 설명
-    proposal: StageProposal | None                                 # 최종 제안 번호. 완료 전에는 None
-    grade: str                                                     # 근거 등급
-    verified: bool                                                 # 패키지별 검증을 통과했는지
+    item_id: str                                # 상담 안에서 쓰는 번호 (I1, I2 …)
+    name: str                                   # 물품·구성품 이름
+    role: Role                                  # 분류 대상의 구실
+    reference_only: bool                        # 세트·결합 물품의 구성품이라 참고로만 보는지
+    stage: Stage                                # 지금 판단하는 단계
+    status: Status                              # 질문·보류·검증 전·완료
+    rules: list[str]                            # 검토한 규정과 결과
+    candidates: list[StageCandidate]            # 현재 단계의 AI 예상 번호
+    options: list[StageCandidate]               # 현재 단계의 하위 번호 전체(활성 후보)
+    reference_candidates: list[StageCandidate]  # 현재 단계보다 아래의 미확인 참고 번호
+    selected: dict[str, StageDecision]          # {단계: 선정한 번호}
+    excluded: list[ExcludedCandidate]           # 제외된 번호
+    conditions: list[StageCondition]            # 남은 필수 조건
+    hold_reason: str                            # 보류 사유 코드. 보류가 아니면 빈 문자열
+    hold_text: str                              # 화면에 보일 보류 설명
+    proposal: StageProposal | None              # 최종 제안 번호. 완료 전에는 None
+    grade: str                                  # 근거 등급
+    verified: bool                              # 패키지별 검증을 통과했는지
 
 
 # ==============================================================
@@ -155,11 +158,11 @@ class StageCarry(TypedDict, total=False):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    path: RulePath                                                 # 류·주·호 판단
-    rows: list[dict]                                               # 소호 후보
-    six_questions: list[SplitQuestion]                             # 소호를 가르는 질문
-    national: list[dict]                                           # 세번 선택
-    national_questions: list[SplitQuestion]                        # 세번을 가르는 질문
+    path: RulePath                           # 류·주·호 판단
+    rows: list[dict]                         # 소호 후보
+    six_questions: list[SplitQuestion]       # 소호를 가르는 질문
+    national: list[dict]                     # 세번 선택
+    national_questions: list[SplitQuestion]  # 세번을 가르는 질문
 
 
 # ==============================================================
@@ -170,15 +173,15 @@ class ClassificationCase(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    turn: int                                                      # 답변 차례 (첫 답변이 1)
-    kind: str                                                      # 단품·세트·결합 등 판별 유형
-    facts: list[str]                                               # 사용자가 확인해 준 물품 사실
-    unknowns: list[str]                                            # 모른다고 답한 것
-    evidence_codes: list[EvidenceCode]                             # 검색된 고시의 번호
-    items: list[ItemState]                                         # 분류 대상별 상태
-    questions: list[SplitQuestion]                                 # 다음에 물을 물품 사실 질문
-    history: list[AnsweredQuestion]                                # 지금까지의 질문과 답
-    changes: list[StageChange]                                     # 선정·해제 이력
-    carry: StageCarry                                              # 다음 차례에 이어받을 판단
-    asked: NotRequired[list[dict]]                                 # 번호를 고른 뒤 이어서 물은 것과 답 (최근 것만)
-    tree_note: NotRequired[str]                                    # 새 사실로 트리를 다시 만든 까닭
+    turn: int                           # 답변 차례 (첫 답변이 1)
+    kind: str                           # 단품·세트·결합 등 판별 유형
+    facts: list[str]                    # 사용자가 확인해 준 물품 사실
+    unknowns: list[str]                 # 모른다고 답한 것
+    evidence_codes: list[EvidenceCode]  # 검색된 고시의 번호
+    items: list[ItemState]              # 분류 대상별 상태
+    questions: list[SplitQuestion]      # 다음에 물을 물품 사실 질문
+    history: list[AnsweredQuestion]     # 지금까지의 질문과 답
+    changes: list[StageChange]          # 선정·해제 이력
+    carry: StageCarry                   # 다음 차례에 이어받을 판단
+    asked: NotRequired[list[dict]]      # 번호를 고른 뒤 이어서 물은 것과 답 (최근 것만)
+    tree_note: NotRequired[str]         # 새 사실로 트리를 다시 만든 까닭
