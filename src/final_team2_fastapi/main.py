@@ -7,7 +7,7 @@ from fastapi import FastAPI  # 웹 애플리케이션
 from final_team2_fastapi import __version__                                      # 서비스 버전
 from final_team2_fastapi.exception_handlers import register_exception_handlers   # 공통 예외 처리
 from final_team2_fastapi.router import health_router, trade_router               # 상태 확인·질문 라우터
-from final_team2_fastapi.service import internal_auth, llm_select, trade_engine  # 내부 토큰, 설정 검사, 엔진 준비
+from final_team2_fastapi.service import internal_auth, llm_select, trade_engine, trade_jobs  # 내부 토큰, 설정 검사, 엔진 준비
 
 
 # ==============================================================
@@ -15,6 +15,7 @@ from final_team2_fastapi.service import internal_auth, llm_select, trade_engine 
 # ==============================================================
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    trade_jobs.workers()            # 작업 스레드 수 설정 확인
     llm_select.validate_settings()                                    # OpenAI 상한 설정이 틀리면 뜨지 않는다
     if (os.getenv("TRADE_WARM_UP") or "").strip().lower() == "true":  # 설정값이 true 일 때만
         trade_engine.warm_up()                                        # 엔진 색인 미리 올리기

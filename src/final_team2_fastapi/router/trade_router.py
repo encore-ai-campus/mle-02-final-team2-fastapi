@@ -27,7 +27,7 @@ def create_job(body: TradeJobRequest, request: Request,                         
                ) -> Envelope[TradeJobAccepted]:
     job = trade_jobs.submit(body, request.state.request_id, member_id)                     # 작업 큐에 등록
     return Envelope(request_id=request.state.request_id, status="SUCCESS",                 # 접수한 작업의 ID 와 상태 반환
-                    data=TradeJobAccepted(job_id=job.job_id, job_status=job.status))
+                    data=TradeJobAccepted(job_id=job.job_id, job_status=job.status, engine=job.engine))
 
 
 # ==============================================================

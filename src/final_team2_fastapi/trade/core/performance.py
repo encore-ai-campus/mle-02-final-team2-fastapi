@@ -27,9 +27,11 @@ from final_team2_fastapi.trade.common.query_log_config import (CYPHER_FILE_LOGGE
                                                                detach_query_log_handlers, format_request_start,
                                                                format_request_summary)
 
+from final_team2_fastapi.trade.common import call_usage  # 질문 이력용 호출 목록
 from final_team2_fastapi.trade.core import mlflow_trace  # 잰 시간을 MLflow 에도 기록 (꺼져 있으면 아무 일도 안 함)
-from .config import cypher_log_path, error_log_path, log_day_dir, performance_log_path, sql_log_path
+from .config import ANSWER_MODEL, cypher_log_path, error_log_path, log_day_dir, performance_log_path, sql_log_path
 from .engine import current
+from .llm_provider import is_local_answer
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +120,17 @@ def prepare_sql_log(request: RequestLog, today: date | None) -> None:
             detach_query_log_handlers()                                # 전날 파일 처리기를 닫는다
         request.started_kinds.discard("sql")                           # 새 파일에도 이 요청의 START 블록이 남게 한다
         attach_query_log_handlers(terminal=False, file_path=sql_path)  # 오늘 폴더에 파일 처리기를 붙인다
+
+
+# ==============================================================
+# 업무용 LLM 호출 한 건을 질문 이력용 목록에 넣음
+# ==============================================================
+def add_call(model: str | None, purpose: str, input_tokens: int | None, output_tokens: int | None,
+             seconds: float, error: str | None = None) -> None:
+    local: bool = is_local_answer()
+    call_usage.add(call_usage.LOCAL if local else call_usage.OPENAI,
+                   model or (os.getenv("HYEMI_MODEL") if local else ANSWER_MODEL), purpose,
+                   input_tokens, output_tokens, seconds, error)
 
 
 # ==============================================================
@@ -406,6 +419,8 @@ class PerformanceCallback(BaseCallbackHandler):
         metadata: dict = getattr(message, "response_metadata", None) or {}                 # 응답에 적힌 모델 이름 등
 
         if started is not None:
+            add_call(metadata.get("model_name") or requested_model, purpose, usage.get("input_tokens"),
+                     usage.get("output_tokens"), perf_counter() - started)
             mlflow_trace.done(purpose, "llm", perf_counter() - started,
                               (usage.get("input_tokens"), usage.get("output_tokens")),
                               model=metadata.get("model_name") or requested_model)
@@ -443,6 +458,7 @@ class PerformanceCallback(BaseCallbackHandler):
         purpose, requested_model = self.targets.pop(run_id, ("unknown", None))
 
         if started is not None:
+            add_call(requested_model, purpose, None, None, perf_counter() - started, type(error).__name__)
             mlflow_trace.done(purpose, "llm", perf_counter() - started, error=type(error).__name__,
                               model=requested_model)
 

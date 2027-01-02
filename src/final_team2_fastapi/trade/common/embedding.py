@@ -17,7 +17,7 @@ from time import perf_counter
 
 from openai import OpenAI, OpenAIError
 
-from . import openai_usage
+from . import call_usage, openai_usage
 
 logger = logging.getLogger("final_team2_fastapi.embedding")
 
@@ -104,6 +104,8 @@ def embed_query(openai_client, text: str, add_embedding) -> list[float] | None:
                                                         encoding_format="float")
     except OpenAIError as error:
         logger.warning("질문 임베딩 실패: model=%s type=%s", current.name, type(error).__name__)
+        call_usage.add(call_usage.OPENAI if paid else call_usage.LOCAL, current.model, "embedding", None, None,
+                       perf_counter() - started, type(error).__name__)
         if (found := openai_usage.notes.get()) is not None:
             found.add(FAILED_NOTE)
         return None
@@ -111,6 +113,8 @@ def embed_query(openai_client, text: str, add_embedding) -> list[float] | None:
     if paid:
         openai_usage.record("embed", "query", current.model, tokens)
     add_embedding(perf_counter() - started, tokens)
+    call_usage.add(call_usage.OPENAI if paid else call_usage.LOCAL, current.model, "embedding", tokens, None,
+                   perf_counter() - started)
     vector = response.data[0].embedding
 
     if len(vector) != current.dimension or not all(math.isfinite(value) for value in vector):
