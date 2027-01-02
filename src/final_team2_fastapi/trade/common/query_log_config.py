@@ -25,7 +25,7 @@ from logging.handlers import RotatingFileHandler
 
 QUERY_LOG_ON_VALUES = frozenset({"1", "true", "yes", "on"})
 # common 세션이 쓰는 logger 이름. 다른 프로젝트 이름을 하드코딩하지 않고 이 패키지 이름을 기준으로 만든다
-# (아카이브 개선 2026-11-28, 예: final_team2_fastapi.trade.common.sql / final_team2_fastapi.trade.common.neo4j).
+# (2026-11-28 개선, 예: final_team2_fastapi.trade.common.sql / final_team2_fastapi.trade.common.neo4j).
 # PostgresDbSession 은 <root>.sql, OracleDbSession 은 그 하위 <root>.sql.oracle, Neo4jDbSession 은 <root>.neo4j 를 쓴다.
 COMMON_LOGGER_ROOT = __name__.rpartition(".")[0] or "common"
 SQL_LOGGER_NAME = f"{COMMON_LOGGER_ROOT}.sql"
