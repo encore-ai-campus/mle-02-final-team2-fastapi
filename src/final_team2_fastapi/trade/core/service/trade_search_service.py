@@ -12,7 +12,7 @@
 import logging                                     # 검색 경과와 정책·색인 준비의 진단 로그
 import re                                          # 사례가 인용한 통칙·주 찾기
 import threading                                   # 검색 대상을 한 번만 읽기
-from typing import TYPE_CHECKING                   # 타입 검사 여부
+from typing import TYPE_CHECKING, Any              # 타입 검사 여부
 from concurrent.futures import ThreadPoolExecutor  # 벡터·키워드 검색 동시 실행
 from contextvars import copy_context               # 별도 검색 스레드에서도 요청 로그 컨텍스트를 유지
 
@@ -49,10 +49,9 @@ from final_team2_fastapi.trade.core.model.rule_model import (WHOLE_NAME, ChoiceA
                                                              RulePath)
 from final_team2_fastapi.trade.core.model.state_model import DataRestriction
 
-if TYPE_CHECKING:                                                                                 # 타입 표기용
-    # Agent State 와 데이터 사용 제한 자료형
-    from final_team2_fastapi.trade.engines.simple_project.model.agent_state_model import TradeState
-    from final_team2_fastapi.trade.engines.simple_project.repository.trade_repository import TradeRepository
+if TYPE_CHECKING:                                                                                 # 타입 표기용. 저장소는 실행 중인 엔진의 것을 받는다
+    from final_team2_fastapi.trade.engines.simple_project.repository import trade_repository as oracle
+    from final_team2_fastapi.trade.engines.simple_project_graph.repository import trade_repository as neo4j
 # 근거 문서 자료형
 from final_team2_fastapi.trade.core.model.evidence_model import CaseDocument, RuleDocument, TariffDocument
 # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
@@ -321,13 +320,14 @@ class TradeSearchService:
     # ==============================================================
     # Controller가 조립한 모델 접속 객체와 Repository를 받아 요청 상태를 초기화
     # ==============================================================
-    def __init__(self, client: OpenAI, repository: "TradeRepository", policy: DataUsagePolicy | None = None) -> None:
-        self.client = client                # 임베딩과 HS 후보 구조화 요청에 사용할 API 객체
-        self.repository = repository        # SQL Mapper 접근과 DB 데이터 조회를 위임할 Repository
-        self._policy = policy               # Controller가 미리 읽은 정책이 있으면 재사용
-        self._corpus: Corpus | None = None  # 요청 중에는 같은 검색 대상을 쓴다
-        self._last_rates = None             # 새 요청의 검색 Service 는 조회 결과를 가지지 않고 시작
-        self._plan_artifacts = {}           # 묶음 A(prepare)를 부르기 전에는 읽은 원천이 없음
+    def __init__(self, client: OpenAI, repository: "oracle.TradeRepository | neo4j.TradeRepository",
+                 policy: DataUsagePolicy | None = None) -> None:
+        self.client = client                                      # 임베딩과 HS 후보 구조화 요청에 사용할 API 객체
+        self.repository = repository                              # SQL Mapper 접근과 DB 데이터 조회를 위임할 Repository
+        self._policy = policy                                     # Controller가 미리 읽은 정책이 있으면 재사용
+        self._corpus: Corpus | None = None                        # 요청 중에는 같은 검색 대상을 쓴다
+        self._last_rates = None                                   # 새 요청의 검색 Service 는 조회 결과를 가지지 않고 시작
+        self._plan_artifacts = {}                                 # 묶음 A(prepare)를 부르기 전에는 읽은 원천이 없음
 
     # ==============================================================
     # 묶음 A: 요청의 처음에 정책 판정 행과 요청 관세 영역의 관세율 원천을 DB 한 번으로 읽어 요청 동안 보관
@@ -747,7 +747,7 @@ class TradeSearchService:
     # endregion
     # ==============================================================
     def find_evidence(self, question: str, analysis: QuestionAnalysis, queries: list[str],
-                      rule_first: bool = False, wider: bool = False, targets: list[str] = ()) -> "TradeState":
+                      rule_first: bool = False, wider: bool = False, targets: list[str] = ()) -> Any:
 
         # --------------------------------------------------------------
         # 1단계: 검색어별로 사례·규정 후보를 검색 (검색어마다 임베딩 한 번)
