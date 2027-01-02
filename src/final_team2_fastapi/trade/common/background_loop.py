@@ -32,4 +32,4 @@ def run_in_background_loop(coroutine: Coroutine[Any, Any, T], timeout: float) ->
     try:
         return future.result()
     finally:
-        future.cancel()  # 끝난 작업에는 영향이 없고, 기다리던 스레드가 중단되면 작업도 취소한다
+        future.cancel()                                                                     # 끝난 작업에는 영향이 없고, 기다리던 스레드가 중단되면 작업도 취소한다

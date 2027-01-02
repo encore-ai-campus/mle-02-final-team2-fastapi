@@ -27,7 +27,7 @@ from .query_log_config import NEO4J_LOGGER_NAME, CYPHER_FILE_LOGGER_NAME, reques
 from .query_session import QuerySession
 
 
-logger = logging.getLogger(NEO4J_LOGGER_NAME)                                                                                      # 패키지 기준 이름 (프로젝트명 하드코딩 제거)
+logger = logging.getLogger(NEO4J_LOGGER_NAME)                                                   # 패키지 기준 이름 (프로젝트명 하드코딩 제거)
 # region [Python 설명] 모듈 수준 정규식 상수
 # `_STATEMENT_HEADER`는 `.cypher` 파일에서 "// name: 이름" 형식의 선언 줄을 찾는다.
 # `re.MULTILINE`이면 `^`/`$`가 파일 전체가 아니라 각 줄의 시작/끝에 일치한다.
@@ -152,8 +152,9 @@ def _cypher_literal(value: Any, vector_min_length: int, *, full_vector: bool = F
         if value.srid is None:
             raise _NotCypherLiteral("point without srid")
         axes = ("x", "y", "z")
-        fields = [f"srid: {value.srid}", *(f"{axis}: {_cypher_literal(float(coord), vector_min_length, full_vector=full_vector)}"
-                                         for axis, coord in zip(axes, value))]
+        fields = [f"srid: {value.srid}",
+                  *(f"{axis}: {_cypher_literal(float(coord), vector_min_length, full_vector=full_vector)}"
+                    for axis, coord in zip(axes, value))]
         return "point({" + ", ".join(fields) + "})"
     if isinstance(value, types.Duration):
         return f"duration({_cypher_string(value.iso_format())})"
@@ -179,10 +180,12 @@ def _cypher_literal(value: Any, vector_min_length: int, *, full_vector: bool = F
     if isinstance(value, (list, tuple)):
         if is_numeric_sequence(value, vector_min_length) and not full_vector:
             raise _NotCypherLiteral("vector preview")
-        return "[" + ", ".join(_cypher_literal(item, vector_min_length, full_vector=full_vector) for item in value) + "]"
+        return "[" + ", ".join(_cypher_literal(item, vector_min_length, full_vector=full_vector)
+                               for item in value) + "]"
     if isinstance(value, Mapping):
-        return "{" + ", ".join(f"{_cypher_name(key)}: {_cypher_literal(item, vector_min_length, full_vector=full_vector)}"
-                               for key, item in value.items()) + "}"
+        return "{" + ", ".join(
+            f"{_cypher_name(key)}: {_cypher_literal(item, vector_min_length, full_vector=full_vector)}"
+            for key, item in value.items()) + "}"
     raise _NotCypherLiteral(type(value).__name__)
 
 
@@ -261,7 +264,7 @@ def _cypher_parameter_tokens(query: str) -> list[tuple[int, int, str]]:
                 if end < 0:
                     raise _CypherScanError("unterminated backtick identifier")
                 if end + 1 < length and query[end + 1] == "`":
-                    index = end + 2                                                                                                # 백틱 두 개 = 이름 안의 백틱 한 글자
+                    index = end + 2                                                     # 백틱 두 개 = 이름 안의 백틱 한 글자
                     continue
                 index = end + 1
                 break
@@ -381,7 +384,8 @@ def render_cypher_log(
         return "// inline parameter values for log only (the driver executed this query with bound parameters)\n" + inline
     warning = ("// NOT REPRODUCIBLE AS-IS: masked values differ from the executed values"
                if reason == "masked parameters" else "// NOT REPRODUCIBLE AS-IS: inline rendering skipped")
-    return f"{warning} ({reason}); showing :param lines instead\n" + render_cypher_params(query_logger, query, parameters)
+    return f"{warning} ({reason}); showing :param lines instead\n" + render_cypher_params(query_logger, query,
+                                                                                          parameters)
 
 
 # ==============================================================
@@ -428,7 +432,7 @@ def log_cypher_failure(statement_id: str, exc: BaseException, elapsed_ms: float)
                          request_query_suffix("cypher", advance=False))
         logger.error("NEO4J QUERY FAILED [%s]: %s", statement_id, detail)
     except Exception:
-        pass                                                                                                                         # 로그 실패가 원래 예외를 가리지 않게 한다
+        pass                                                                                     # 로그 실패가 원래 예외를 가리지 않게 한다
 
 
 # ==============================================================
@@ -603,7 +607,7 @@ class Neo4jDbSession(QuerySession):
             allow_replay=True,
             sensitive_keys=sensitive_log_keys,
             value_formatter=_format_result_cell,
-            combined_params_line=False,                                                                                            # :param 줄이 이미 파라미터를 보여주므로 PARAMS 줄은 생략
+            combined_params_line=False,                                       # :param 줄이 이미 파라미터를 보여주므로 PARAMS 줄은 생략
         )
         self.mappers: dict[str, str] = {}
         self.mapper_paths: dict[str, Path] = {}
@@ -803,7 +807,7 @@ class Neo4jDbSession(QuerySession):
             records = list(result)
             summary = result.consume()
         except Exception as exc:
-            log_cypher_failure(statement_id, exc, (perf_counter() - fetch_started) * 1000)                                           # 실패를 기록하고 예외는 그대로 다시 올린다
+            log_cypher_failure(statement_id, exc, (perf_counter() - fetch_started) * 1000)  # 실패를 기록하고 예외는 그대로 다시 올린다
             raise
         timings["query_fetch_ms"] = (perf_counter() - fetch_started) * 1000
         return columns, records, summary
@@ -845,7 +849,8 @@ class Neo4jDbSession(QuerySession):
     # ==============================================================
     # 실행 결과 요약 줄 출력
     # ==============================================================
-    def _log_done(self, event: str, statement_id: str, records: list, summary: Any, timings: dict, started: float) -> None:
+    def _log_done(self, event: str, statement_id: str, records: list, summary: Any, timings: dict,
+                  started: float) -> None:
         """``RESULT`` / ``DONE`` 요약 줄(행 수, counters, 시간)을 출력한다. 값 변환 실패는 경고만 남긴다."""
         log_cypher_result(statement_id, len(records), (perf_counter() - started) * 1000)
         if not self.query_logger.enabled():
@@ -979,7 +984,7 @@ class Neo4jDbSession(QuerySession):
         # commit까지 성공해 with 블록을 빠져나온 경우에만 BATCH DONE을 기록한다.
         self.query_logger.log_summary(
             "BATCH DONE", statement_id,
-            rows=len(results),                                                                                                     # 실제 실행 건수. len()이 없는 iterable을 받아도 안전하다.
+            rows=len(results),                             # 실제 실행 건수. len()이 없는 iterable을 받아도 안전하다.
             counters=_format_counters(totals),
             elapsed_ms=(perf_counter() - started) * 1000,
         )
