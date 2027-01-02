@@ -1,7 +1,7 @@
 """관세율 SQL 행 자료형: select_rates 한 행과 그 행을 항목별로 묶은 값."""
 
-from decimal import Decimal          # 세율 숫자를 부동소수점 오차 없이 담는 형
-from typing import TypedDict         # TypedDict 선언
+from decimal import Decimal   # 세율 숫자를 부동소수점 오차 없이 담는 형
+from typing import TypedDict  # TypedDict 선언
 
 
 # ==============================================================
@@ -57,6 +57,6 @@ class TariffRateRow(RateSqlRow):
     # ==============================================================
     # 멤버 변수 (Repository 가 덧붙인 값)
     # ==============================================================
-    territory: str                   # 관세 영역 코드(territory_code 와 같음)
-    hs6: str                         # HS 6자리(hs6_code 와 같음)
-    components: list[RateSqlRow]     # 이 세율 항목의 구성 요소 행
+    territory: str                # 관세 영역 코드(territory_code 와 같음)
+    hs6: str                      # HS 6자리(hs6_code 와 같음)
+    components: list[RateSqlRow]  # 이 세율 항목의 구성 요소 행

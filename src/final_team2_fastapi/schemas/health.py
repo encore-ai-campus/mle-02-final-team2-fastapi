@@ -1,6 +1,6 @@
-from typing import Literal                     # 고정 값 타입
+from typing import Literal  # 고정 값 타입
 
-from pydantic import BaseModel, Field          # 모델과 필드 설명
+from pydantic import BaseModel, Field  # 모델과 필드 설명
 
 
 # ==============================================================

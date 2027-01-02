@@ -1,7 +1,7 @@
 """규정 단계 자료형: 류 → 부·류의 주 → 호 경로, 갈림 질문, 사용자가 화면에서 고른 답."""
 
 import re
-from typing import Literal, NotRequired, TypedDict                 # TypedDict 선언과 고정 문자열, 없어도 되는 키
+from typing import Literal, NotRequired, TypedDict  # TypedDict 선언과 고정 문자열, 없어도 되는 키
 
 
 # ==============================================================
@@ -12,12 +12,12 @@ class UnknownFact(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    question: str                                                  # 모른다고 한 질문 문장 (화면에 그대로 보임)
-    yes_fact: str                                                  # 그 질문의 "예" 사실. 류 질문이면 빈 문자열
-    no_fact: str                                                   # 그 질문의 "아니요" 사실. 류 질문이면 빈 문자열
-    headings: list[str]                                            # 그 질문이 가르던 번호 (호 4·소호 6·세번 10자리)
-    axes: list[str]                                                # 사실 축(재질·용도 등). 류 질문이면 빈 목록
-    open_ended: NotRequired[bool]                                  # 어떤 답은 이어지는 번호를 모르는 질문이었는지
+    question: str                  # 모른다고 한 질문 문장 (화면에 그대로 보임)
+    yes_fact: str                  # 그 질문의 "예" 사실. 류 질문이면 빈 문자열
+    no_fact: str                   # 그 질문의 "아니요" 사실. 류 질문이면 빈 문자열
+    headings: list[str]            # 그 질문이 가르던 번호 (호 4·소호 6·세번 10자리)
+    axes: list[str]                # 사실 축(재질·용도 등). 류 질문이면 빈 목록
+    open_ended: NotRequired[bool]  # 어떤 답은 이어지는 번호를 모르는 질문이었는지
 
 
 # ==============================================================
@@ -28,9 +28,9 @@ class AnsweredQuestion(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    turn: NotRequired[int]                                         # 물은 답변 차례
-    question: str                                                  # 질문 문장
-    answer: str                                                    # 답 (물품 사실 문장, 직접 쓴 말, 잘 모르겠음)
+    turn: NotRequired[int]  # 물은 답변 차례
+    question: str           # 질문 문장
+    answer: str             # 답 (물품 사실 문장, 직접 쓴 말, 잘 모르겠음)
 
 
 # ==============================================================
@@ -53,8 +53,9 @@ def either_or(question: str) -> bool:
 # 사용자에게 번호나 법 해석을 고르게 하지 않으려고 질문을 거르고, 사실 목록에 번호 판단이 들어가지 않게 한다.
 # 표현을 보는 규칙이라 돌려 말한 판단까지 모두 찾지는 못한다.
 # ==============================================================
-LEGAL_JUDGMENT = re.compile(r"제\s*\d{1,4}(?:\.\d{2})?\s*(?:류|호|부|절)|(?<!\d)\d{4}(?:\.\d{2})?\s*호|(?<!\d)\d{4}\.\d{2}(?!\d)|HS\s*(?:코드|번호|\d)"
-                            r"|소호|세번|품목\s*번호|통칙|본질적|주\s*제\s*\d+\s*호|해당(?:하|되|합|됩|할|될)", re.I)
+LEGAL_JUDGMENT = re.compile(
+    r"제\s*\d{1,4}(?:\.\d{2})?\s*(?:류|호|부|절)|(?<!\d)\d{4}(?:\.\d{2})?\s*호|(?<!\d)\d{4}\.\d{2}(?!\d)|HS\s*(?:코드|번호|\d)"
+    r"|소호|세번|품목\s*번호|통칙|본질적|주\s*제\s*\d+\s*호|해당(?:하|되|합|됩|할|될)", re.I)
 
 
 # ==============================================================
@@ -105,17 +106,17 @@ class ChoiceAnswers(TypedDict, total=False):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    confirmed_chapters: list[str]                                  # "맞다"고 고른 류 2자리. 있으면 이 류만 따라간다
-    rejected_chapters: list[str]                                   # "아니다"라고 고른 류 2자리. 류 목록에서 뺀다
-    said: str                                                      # 맨 아래 입력창에 사용자가 직접 쓴 말 (Workflow 가 사실·질문·모름으로 나눈 뒤 지운다)
-    turn_facts: list[str]                                          # 이번 차례에 새로 알려 준 사실
-    turn_questions: list[str]                                      # 이번 차례에 사용자가 물은 것
-    turn_unknowns: list[str]                                       # 이번 차례에 사용자가 모른다고 한 것
-    unknown_facts: list[UnknownFact]                               # 모른다고 답한 질문 (차례를 넘겨 유지)
-    facts: list[str]                                               # 사용자가 알려 준 물품 사실 문장
-    turn_changes: list[str]                                        # 이번 답이 앞 답과 달라 앞 답을 지운 안내 문장 (화면에 보임)
-    turn_answers: list[AnsweredQuestion]                           # 이번 차례의 질문과 답 (상태의 이력에 쌓음)
-    case: dict                                                     # 앞 차례의 분류 상태 (ClassificationCase)
+    confirmed_chapters: list[str]         # "맞다"고 고른 류 2자리. 있으면 이 류만 따라간다
+    rejected_chapters: list[str]          # "아니다"라고 고른 류 2자리. 류 목록에서 뺀다
+    said: str                             # 맨 아래 입력창에 사용자가 직접 쓴 말 (Workflow 가 사실·질문·모름으로 나눈 뒤 지운다)
+    turn_facts: list[str]                 # 이번 차례에 새로 알려 준 사실
+    turn_questions: list[str]             # 이번 차례에 사용자가 물은 것
+    turn_unknowns: list[str]              # 이번 차례에 사용자가 모른다고 한 것
+    unknown_facts: list[UnknownFact]      # 모른다고 답한 질문 (차례를 넘겨 유지)
+    facts: list[str]                      # 사용자가 알려 준 물품 사실 문장
+    turn_changes: list[str]               # 이번 답이 앞 답과 달라 앞 답을 지운 안내 문장 (화면에 보임)
+    turn_answers: list[AnsweredQuestion]  # 이번 차례의 질문과 답 (상태의 이력에 쌓음)
+    case: dict                            # 앞 차례의 분류 상태 (ClassificationCase)
 
 
 # ==============================================================
@@ -126,13 +127,13 @@ class RuleChapter(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    chapter: str                                                   # 류 2자리
-    name: str                                                      # 류 이름
-    section: int | None                                            # 소속 부 번호
-    reason: str                                                    # 모델이 류 이름에 비춰 적은 이유
-    status: Literal["kept", "excluded", "moved_in", "confirmed"]   # 유지 / 주로 제외 / 주가 옮겨 준 류 / 사용자가 맞다고 고름
-    note_quote: str                                                # 제외·이동 근거로 인용한 주 원문(원문에서 확인한 것만)
-    moved_to: str                                                  # 주가 가리킨 류 2자리. 없으면 빈 문자열
+    chapter: str                                                  # 류 2자리
+    name: str                                                     # 류 이름
+    section: int | None                                           # 소속 부 번호
+    reason: str                                                   # 모델이 류 이름에 비춰 적은 이유
+    status: Literal["kept", "excluded", "moved_in", "confirmed"]  # 유지 / 주로 제외 / 주가 옮겨 준 류 / 사용자가 맞다고 고름
+    note_quote: str                                               # 제외·이동 근거로 인용한 주 원문(원문에서 확인한 것만)
+    moved_to: str                                                 # 주가 가리킨 류 2자리. 없으면 빈 문자열
 
 
 # ==============================================================
@@ -143,14 +144,14 @@ class RuleHeading(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    heading: str                                                   # 호 4자리
-    name: str                                                      # 호 이름
-    chapter: str                                                   # 소속 류 2자리
-    component: str                                                 # 해당 구성품 이름
-    reason: str                                                    # 고른 이유(쉬운 말)
-    quote: str                                                     # 호 이름에서 인용한 말
-    quote_found: bool                                              # 인용이 실제 호 이름에 있는지 코드가 확인한 값
-    fact_quote: NotRequired[str]                                   # 모델이 근거로 옮긴 물품 사실 문구 (질문·답에 있는지는 단계 Service 가 확인)
+    heading: str                  # 호 4자리
+    name: str                     # 호 이름
+    chapter: str                  # 소속 류 2자리
+    component: str                # 해당 구성품 이름
+    reason: str                   # 고른 이유(쉬운 말)
+    quote: str                    # 호 이름에서 인용한 말
+    quote_found: bool             # 인용이 실제 호 이름에 있는지 코드가 확인한 값
+    fact_quote: NotRequired[str]  # 모델이 근거로 옮긴 물품 사실 문구 (질문·답에 있는지는 단계 Service 가 확인)
 
 
 # ==============================================================
@@ -161,8 +162,8 @@ class FactOption(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    fact: str                                                      # 이 답을 물품 사실로 적은 문장
-    code: str                                                      # 이 답이면 가까운 번호 (참고용). 모르면 빈 문자열
+    fact: str  # 이 답을 물품 사실로 적은 문장
+    code: str  # 이 답이면 가까운 번호 (참고용). 모르면 빈 문자열
 
 
 # ==============================================================
@@ -173,16 +174,16 @@ class SplitQuestion(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    id: str                                                        # 화면 위젯 키로 쓰는 번호(Q1, Q2 …)
-    question: str                                                  # 사용자에게 묻는 사실 질문
-    yes_fact: str                                                  # "예"라고 답하면 질문에 붙일 사실 문장
-    no_fact: str                                                   # "아니요"라고 답하면 질문에 붙일 사실 문장
-    yes_heading: str                                               # "예"일 때 가까운 호 4자리. 모르면 빈 문자열
-    no_heading: str                                                # "아니요"일 때 가까운 호 4자리. 모르면 빈 문자열
-    axis: NotRequired[str]                                         # 모델이 적은 사실 축
-    component: NotRequired[str]                                    # 어느 구성품의 질문인지
-    stage: NotRequired[str]                                        # 이 질문이 가르는 분류 단계
-    options: NotRequired[list[FactOption]]                         # 고를 수 있는 답
+    id: str                                 # 화면 위젯 키로 쓰는 번호(Q1, Q2 …)
+    question: str                           # 사용자에게 묻는 사실 질문
+    yes_fact: str                           # "예"라고 답하면 질문에 붙일 사실 문장
+    no_fact: str                            # "아니요"라고 답하면 질문에 붙일 사실 문장
+    yes_heading: str                        # "예"일 때 가까운 호 4자리. 모르면 빈 문자열
+    no_heading: str                         # "아니요"일 때 가까운 호 4자리. 모르면 빈 문자열
+    axis: NotRequired[str]                  # 모델이 적은 사실 축
+    component: NotRequired[str]             # 어느 구성품의 질문인지
+    stage: NotRequired[str]                 # 이 질문이 가르는 분류 단계
+    options: NotRequired[list[FactOption]]  # 고를 수 있는 답
 
 
 # ==============================================================
@@ -191,7 +192,8 @@ class SplitQuestion(TypedDict):
 def question_options(row: SplitQuestion) -> list[FactOption]:
     if row.get("options") is not None:
         return row["options"]
-    return [{"fact": " ".join(row[f"{side}_fact"].split()), "code": row.get(f"{side}_heading") or ""} for side in ("yes", "no")]
+    return [{"fact": " ".join(row[f"{side}_fact"].split()), "code": row.get(f"{side}_heading") or ""}
+            for side in ("yes", "no")]
 
 
 # ==============================================================
@@ -202,12 +204,12 @@ class WholeJudgment(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    valid: bool                                                    # 통칙 원문 인용과 물품 사실 인용을 코드가 모두 확인했는지
-    unit: str                                                      # 적용한 통칙 이름
-    quote: str                                                     # 통칙 원문 인용 (원문에서 확인한 것만)
-    facts: list[str]                                               # 적용 근거가 된 물품 사실 문구 (질문·답에서 확인한 것만)
-    facts_missing: bool                                            # 규정은 찾았지만 적용할 사실이 모자란지
-    reason: str                                                    # 판단 이유
+    valid: bool          # 통칙 원문 인용과 물품 사실 인용을 코드가 모두 확인했는지
+    unit: str            # 적용한 통칙 이름
+    quote: str           # 통칙 원문 인용 (원문에서 확인한 것만)
+    facts: list[str]     # 적용 근거가 된 물품 사실 문구 (질문·답에서 확인한 것만)
+    facts_missing: bool  # 규정은 찾았지만 적용할 사실이 모자란지
+    reason: str          # 판단 이유
 
 
 # ==============================================================
@@ -218,14 +220,14 @@ class RulePath(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    chapters: list[RuleChapter]                                    # 본 류와 주 판단 결과
-    headings: list[RuleHeading]                                    # 고른 호
-    questions: list[SplitQuestion]                                 # 갈림 질문
-    notes_used: list[str]                                          # 읽은 부·류의 주 단위 이름
-    answered_facts: list[str]                                      # 이번 실행에 사실로 넘어온 사용자 답
-    rejected_chapters: list[str]                                   # 사용자가 아니라고 고른 류
-    dropped_questions: NotRequired[list[SplitQuestion]]            # 법적 판단을 물어 화면에 내보내지 않은 질문 (확인할 조건으로는 남음)
-    notes_cut: NotRequired[list[str]]                              # 원문이 길어 일부만 읽은 주 단위 이름
-    whole: NotRequired[WholeJudgment | None]                       # 물품 전체를 한 번호로 볼 수 있는지 (세트·결합·미조립 물품만)
-    fallback: str                                                  # 모델 실패 등으로 대신 쓴 방법. 없으면 빈 문자열
-    llm_calls: int                                                 # 규정 단계에서 부른 모델 횟수
+    chapters: list[RuleChapter]                          # 본 류와 주 판단 결과
+    headings: list[RuleHeading]                          # 고른 호
+    questions: list[SplitQuestion]                       # 갈림 질문
+    notes_used: list[str]                                # 읽은 부·류의 주 단위 이름
+    answered_facts: list[str]                            # 이번 실행에 사실로 넘어온 사용자 답
+    rejected_chapters: list[str]                         # 사용자가 아니라고 고른 류
+    dropped_questions: NotRequired[list[SplitQuestion]]  # 법적 판단을 물어 화면에 내보내지 않은 질문 (확인할 조건으로는 남음)
+    notes_cut: NotRequired[list[str]]                    # 원문이 길어 일부만 읽은 주 단위 이름
+    whole: NotRequired[WholeJudgment | None]             # 물품 전체를 한 번호로 볼 수 있는지 (세트·결합·미조립 물품만)
+    fallback: str                                        # 모델 실패 등으로 대신 쓴 방법. 없으면 빈 문자열
+    llm_calls: int                                       # 규정 단계에서 부른 모델 횟수

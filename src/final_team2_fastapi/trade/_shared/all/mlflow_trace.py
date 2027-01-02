@@ -7,30 +7,30 @@
 - 서버에 연결하지 못하면 이 프로세스에서 MLflow 만 끄고, 상담과 평가는 그대로 계속합니다.
 """
 
-import functools                                                       # 감싼 함수의 이름과 설명 유지
-import logging                                                         # 연결 실패 경고
-import os                                                              # 켜기 설정과 서버 주소
-import re                                                              # 보내도 되는 짧은 값 확인
-import threading                                                       # 처음 연결은 한 번만
-import time                                                            # 끝난 호출의 시작 시각 계산
-from collections.abc import Iterator                                   # span 함수의 반환 타입
-from contextlib import contextmanager                                  # 실행 구간을 감싸는 span
-from contextvars import ContextVar                                     # 지금 상담 번호
-from pathlib import Path                                               # 마스킹에 넘기는 저장소 위치
-from types import ModuleType                                           # 늦게 불러오는 mlflow 타입
+import functools                       # 감싼 함수의 이름과 설명 유지
+import logging                         # 연결 실패 경고
+import os                              # 켜기 설정과 서버 주소
+import re                              # 보내도 되는 짧은 값 확인
+import threading                       # 처음 연결은 한 번만
+import time                            # 끝난 호출의 시작 시각 계산
+from collections.abc import Iterator   # span 함수의 반환 타입
+from contextlib import contextmanager  # 실행 구간을 감싸는 span
+from contextvars import ContextVar     # 지금 상담 번호
+from pathlib import Path               # 마스킹에 넘기는 저장소 위치
+from types import ModuleType           # 늦게 불러오는 mlflow 타입
 
 logger = logging.getLogger(__name__)
 EXPERIMENT = "무역 - Agent 실행 및 오류 분석"
 KINDS = {"agent": "AGENT", "retriever": "RETRIEVER", "guardrail": "GUARDRAIL", "chain": "CHAIN", "llm": "CHAT_MODEL",
          "embedding": "EMBEDDING"}
-SAFE_TEXT = re.compile(r"[\w.\-:+/]{1,80}")                            # 이름·코드·ID. 띄어쓰기가 있는 문장은 보내지 않음
+SAFE_TEXT = re.compile(r"[\w.\-:+/]{1,80}")                                     # 이름·코드·ID. 띄어쓰기가 있는 문장은 보내지 않음
 SECRET = re.compile(r"(?i)password|passwd|secret|token|api_?key|bearer|\bsk-|://|[A-Za-z0-9+/=_-]{40,}")
 ANONYMOUS = {"mlflow.user": "trade", "mlflow.source.git.repoURL": "-", "mlflow.source.name": "trade"}
-TRACE_PREFIX = "tr-"                                                   # MLflow Trace ID 의 앞 글자 (Langfuse 와 구분)
+TRACE_PREFIX = "tr-"                                                            # MLflow Trace ID 의 앞 글자 (Langfuse 와 구분)
 LOCK = threading.Lock()
 session_id: ContextVar[str | None] = ContextVar("trade_session", default=None)  # 이어 묻는 상담을 묶는 번호 (화면·평가가 정함)
-_client: ModuleType | None = None                                      # 연결된 mlflow 모듈
-_failed: bool = False                                                  # 연결에 실패해 이 프로세스에서 끈 상태
+_client: ModuleType | None = None                                               # 연결된 mlflow 모듈
+_failed: bool = False                                                           # 연결에 실패해 이 프로세스에서 끈 상태
 
 
 # ==============================================================
@@ -57,9 +57,9 @@ def client() -> ModuleType | None:
                                 "MLFLOW_DISABLE_TELEMETRY": "true", "MLFLOW_DISABLE_AGENT_HINT": "1"}.items():
                 os.environ.setdefault(name, value)
             try:
-                if not os.getenv("MLFLOW_TRACKING_URI"):               # 주소가 없으면 PC 안 파일에 쓰지 않고 끔
+                if not os.getenv("MLFLOW_TRACKING_URI"):      # 주소가 없으면 PC 안 파일에 쓰지 않고 끔
                     raise LookupError("MLFLOW_TRACKING_URI")
-                from . import safe_mlflow                              # 켰을 때만 불러옴
+                from . import safe_mlflow                     # 켰을 때만 불러옴
 
                 mlflow = safe_mlflow.install(Path(__file__).resolve().parents[5], "trade")
                 mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", EXPERIMENT))
@@ -89,7 +89,8 @@ def safe(values: dict) -> dict:
             return found or None
         return None
 
-    return {str(key): kept for key, value in values.items() if SAFE_TEXT.fullmatch(str(key)) and (kept := keep(value)) is not None}
+    return {str(key): kept for key, value in values.items() if SAFE_TEXT.fullmatch(str(key))
+            and (kept := keep(value)) is not None}
 
 
 # ==============================================================
@@ -116,7 +117,7 @@ def span(name: str, kind: str = "span") -> Iterator[None]:
     if manager is None or (current := quiet(manager.__enter__)) is None:
         yield
         return
-    if current.parent_id is None:                                      # MLflow 가 스스로 붙이는 PC 사용자 이름, 파일 경로, 저장소 주소를 지움
+    if current.parent_id is None:                                         # MLflow 가 스스로 붙이는 PC 사용자 이름, 파일 경로, 저장소 주소를 지움
         quiet(mlflow.update_current_trace, metadata=ANONYMOUS)
     failure: BaseException | None = None
 
@@ -154,7 +155,8 @@ def fail(error_type: str) -> None:
 # 이미 끝난 호출(DB·LLM·임베딩)을 지금 Span 아래에 붙임. 상위 Span 이 없으면 따로 떨어진 기록이 되므로 남기지 않음
 #   seconds: 잰 시간 / usage: (입력 토큰, 출력 토큰) / error: 실패한 호출의 예외 종류
 # ==============================================================
-def done(name: str, kind: str, seconds: float, usage: tuple[int | None, int | None] | None = None, error: str | None = None, **values: object) -> None:
+def done(name: str, kind: str, seconds: float, usage: tuple[int | None, int | None] | None = None,
+         error: str | None = None, **values: object) -> None:
     mlflow = client()
     parent = mlflow.get_current_active_span() if mlflow else None
 
@@ -169,8 +171,10 @@ def done(name: str, kind: str, seconds: float, usage: tuple[int | None, int | No
         attributes: dict = safe(values | ({"error_type": error} if error else {}))
 
         if usage and None not in usage:
-            attributes["mlflow.chat.tokenUsage"] = {"input_tokens": usage[0], "output_tokens": usage[1], "total_tokens": sum(usage)}
-        child = mlflow.start_span_no_context(name, span_type=KINDS.get(kind, "UNKNOWN"), parent_span=parent, attributes=attributes,
+            attributes["mlflow.chat.tokenUsage"] = {"input_tokens": usage[0], "output_tokens": usage[1],
+                                                    "total_tokens": sum(usage)}
+        child = mlflow.start_span_no_context(name, span_type=KINDS.get(kind, "UNKNOWN"), parent_span=parent,
+                                             attributes=attributes,
                                              start_time_ns=end - int(seconds * 1_000_000_000))
         child.end(status="ERROR" if error else "OK", end_time_ns=end)
 
@@ -217,7 +221,7 @@ def current_trace() -> tuple[str, str | None] | None:
 
     if current is None or not current.trace_id.startswith(TRACE_PREFIX):
         return None
-    server: str = os.getenv("MLFLOW_UI_URL", "").rstrip("/")           # 기록 주소는 키가 필요해 브라우저로 열 수 없음
+    server: str = os.getenv("MLFLOW_UI_URL", "").rstrip("/")              # 기록 주소는 키가 필요해 브라우저로 열 수 없음
 
     if not server:
         return current.trace_id, None

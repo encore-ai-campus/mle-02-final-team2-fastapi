@@ -1,10 +1,11 @@
 """관세율이 응답과 답변에 나오는지. 외부 호출은 없다."""
 
-from final_team2_fastapi.service import tariff_view, trade_engine                                                       # 표시 서비스와 결과 변환
+from final_team2_fastapi.service import tariff_view, trade_engine  # 표시 서비스와 결과 변환
 # 중간 답변 생성
-from final_team2_fastapi.trade.engines.simple_project_graph.service.trade_candidate_tree_service import intermediate_answer
+from final_team2_fastapi.trade.engines.simple_project_graph.service.trade_candidate_tree_service import (
+    intermediate_answer)
 
-CODE = "8507602000"                                                                                                     # 시험용 국내 세번
+CODE = "8507602000"  # 시험용 국내 세번
 
 
 # ==============================================================
@@ -37,7 +38,7 @@ def test_rates_in_evidence_and_answer():
     assert tariff["rates"][0]["value"] == "8%" and tariff["rates"][0]["validStart"] == "2026-01-01"
     assert "8507.60-2000" in view.answer and "- 기본세율: 8%" in view.answer
     assert "- 협정세율 0%: 미국, EU" in view.answer and "2026-02-11" in view.answer
-    assert "99%" not in view.answer                                                                                     # 다른 세번의 세율은 답변에 넣지 않는다
+    assert "99%" not in view.answer                                               # 다른 세번의 세율은 답변에 넣지 않는다
 
 
 # ==============================================================

@@ -24,7 +24,7 @@ MLE 2기 최종 프로젝트 2팀의 웹 서비스다. 주제별 기능은 아�
 1. 화면이 Google Identity Services 로 구글 ID 토큰을 받는다.
 2. `POST /api/auth/google` 로 백엔드에 보낸다.
 3. 백엔드가 구글 공식 라이브러리로 서명, 대상(aud), 만료, 발급자를 검증한다.
-4. 구글 `sub` 로 Oracle `TEAM2_MBR` 를 조회하고 없으면 가입시킨다.
+4. 구글 `sub` 로 Oracle `TCS_MBR` 를 조회하고 없으면 가입시킨다.
 5. 백엔드가 자체 JWT(HS256, 1시간, sub = 회원 ID)를 발급한다. 이후 API 는 `Authorization: Bearer` 로 인증한다.
 
 - 화면은 토큰을 `sessionStorage` 에 둔다. 리프레시 토큰은 없고, 로그아웃은 브라우저에서 토큰을 버린다.

@@ -1,6 +1,6 @@
 """검색 자료형: Oracle 청크 행, Vector·BM25·RRF 결과, HS 후보."""
 
-from typing import NotRequired, TypedDict                # TypedDict 선언과 선택 키
+from typing import NotRequired, TypedDict  # TypedDict 선언과 선택 키
 
 
 # ==============================================================
@@ -33,10 +33,10 @@ class ChunkHit(ChunkRow):
     # ==============================================================
     # 멤버 변수 (청크 열 외의 검색 값)
     # ==============================================================
-    similarity: float | None                # Vector 코사인 유사도. Vector 결과에 없으면 None
-    vector_rank: int | None                 # Vector 검색 순위(1부터). 결과에 없으면 None
-    keyword_rank: int | None                # BM25 키워드 검색 순위(1부터). 결과에 없으면 None
-    final_rank: int                         # RRF 결합 뒤 최종 순위(1부터)
+    similarity: float | None  # Vector 코사인 유사도. Vector 결과에 없으면 None
+    vector_rank: int | None   # Vector 검색 순위(1부터). 결과에 없으면 None
+    keyword_rank: int | None  # BM25 키워드 검색 순위(1부터). 결과에 없으면 None
+    final_rank: int           # RRF 결합 뒤 최종 순위(1부터)
 
 
 # ==============================================================
@@ -48,8 +48,8 @@ class ChunkHitView(ChunkHit):
     # ==============================================================
     # 멤버 변수 (화면 표시 값)
     # ==============================================================
-    group: str                              # 결정 사례 또는 해석 규정
-    used: bool                              # 최종 근거 문서에 사용했는가
+    group: str  # 결정 사례 또는 해석 규정
+    used: bool  # 최종 근거 문서에 사용했는가
 
 
 # ==============================================================
@@ -61,12 +61,12 @@ class HsHeadingRow(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    hs_code: str                            # HS 코드
-    name_ko: str | None                     # 한글 품명
-    name_en: str | None                     # 영문 품명
-    heading_name_ko: str | None             # 상위 호의 한글 품명
-    edition_label: str                      # HS 판본 이름
-    edition_end_date: str | None            # 선택한 판본의 적용 종료일(YYYYMMDD). 없으면 None
+    hs_code: str                  # HS 코드
+    name_ko: str | None           # 한글 품명
+    name_en: str | None           # 영문 품명
+    heading_name_ko: str | None   # 상위 호의 한글 품명
+    edition_label: str            # HS 판본 이름
+    edition_end_date: str | None  # 선택한 판본의 적용 종료일(YYYYMMDD). 없으면 None
 
 
 # ==============================================================
@@ -78,12 +78,12 @@ class HsCandidate(TypedDict):
     # ==============================================================
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
-    component: str                          # 후보가 가리키는 구성품·비교 대상 이름
-    hs6: str                                # HS 6자리
-    name: str                               # 표시용 품명
-    reason: str                             # 모델이 적은 선택 이유
-    basis: str                              # 후보를 만든 근거(연번 결정, 품명 검색)
-    entries: NotRequired[list[int]]         # 후보를 뒷받침한다고 지목한 결정 연번. simple 계열 검색은 채우지 않는다
-    quote: NotRequired[str]                 # 번호를 고른 근거로 모델이 옮긴 물품 사실 문구
-    grade: NotRequired[str]                 # 근거 등급(A·B·C). 규정 단계를 쓴 실행에서만 붙는다
-    grade_reason: NotRequired[str]          # 등급을 붙인 이유(쉬운 말)
+    component: str                   # 후보가 가리키는 구성품·비교 대상 이름
+    hs6: str                         # HS 6자리
+    name: str                        # 표시용 품명
+    reason: str                      # 모델이 적은 선택 이유
+    basis: str                       # 후보를 만든 근거(연번 결정, 품명 검색)
+    entries: NotRequired[list[int]]  # 후보를 뒷받침한다고 지목한 결정 연번. simple 계열 검색은 채우지 않는다
+    quote: NotRequired[str]          # 번호를 고른 근거로 모델이 옮긴 물품 사실 문구
+    grade: NotRequired[str]          # 근거 등급(A·B·C). 규정 단계를 쓴 실행에서만 붙는다
+    grade_reason: NotRequired[str]   # 등급을 붙인 이유(쉬운 말)

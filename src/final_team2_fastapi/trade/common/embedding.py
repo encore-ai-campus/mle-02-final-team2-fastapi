@@ -37,8 +37,8 @@ class Spec:
     name: str
     model: str
     dimension: int
-    column: str             # Oracle 벡터 컬럼
-    graph_index: str        # Neo4j 벡터 인덱스
+    column: str          # Oracle 벡터 컬럼
+    graph_index: str     # Neo4j 벡터 인덱스
 
 
 SPECS = {

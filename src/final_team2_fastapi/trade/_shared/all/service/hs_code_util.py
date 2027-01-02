@@ -9,12 +9,13 @@ import logging
 import re
 
 BLANK = "□"
-CODE_FORM = re.compile(r"[0-9]{2}(?:[.\-–\s]?[0-9]{2}){0,4}")             # 두 자리씩, 사이에 점·하이픈·공백 하나까지: 3507.90-9000, 3507 90 9000
-CODE_DIGITS = (0, 2, 4, 6, 10)                                     # 단계마다 정해지는 자릿수: 물품 분석, 류, 호, 소호, 한국 세번
-SHOWN_CODE = re.compile(r"(?<![\d.,])(\d{4})\.(\d{2})(?:-?(\d{4})|-□{4})?(?!\.?\d|-[\d□]|\s?(?:원|%|kg))")   # 글 속 번호: 3924.10, 3924.10-0000, 3924.10-□□□□ (금액은 뺌)
-RAW_CODE = re.compile(r"(?<=HS )(\d{4})(\d{2})(\d{4})?(?!\d)")        # 점 없이 쓴 번호: HS 392410
-CITED = re.compile(r"(「[^」]*」|『[^』]*』|“[^”]*”|\"[^\"\n]*\")")         # 원문을 그대로 옮긴 따옴표 안. 바꾸지 않음
-QUOTED = re.compile(r"연번|고시")                                    # 고시를 인용한 문장은 번호를 줄이지 않고 빈 자리만 채움
+CODE_FORM = re.compile(r"[0-9]{2}(?:[.\-–\s]?[0-9]{2}){0,4}")   # 두 자리씩, 사이에 점·하이픈·공백 하나까지: 3507.90-9000, 3507 90 9000
+CODE_DIGITS = (0, 2, 4, 6, 10)                                  # 단계마다 정해지는 자릿수: 물품 분석, 류, 호, 소호, 한국 세번
+# 글 속 번호: 3924.10, 3924.10-0000, 3924.10-□□□□ (금액은 뺌)
+SHOWN_CODE = re.compile(r"(?<![\d.,])(\d{4})\.(\d{2})(?:-?(\d{4})|-□{4})?(?!\.?\d|-[\d□]|\s?(?:원|%|kg))")
+RAW_CODE = re.compile(r"(?<=HS )(\d{4})(\d{2})(\d{4})?(?!\d)")  # 점 없이 쓴 번호: HS 392410
+CITED = re.compile(r"(「[^」]*」|『[^』]*』|“[^”]*”|\"[^\"\n]*\")")   # 원문을 그대로 옮긴 따옴표 안. 바꾸지 않음
+QUOTED = re.compile(r"연번|고시")                                   # 고시를 인용한 문장은 번호를 줄이지 않고 빈 자리만 채움
 
 
 # ==============================================================
@@ -27,7 +28,7 @@ def normalize_code(code: str | None) -> str | None:
         return ""
     if not isinstance(code, str):
         return None
-    text: str = re.sub(r"[□.\-–\s]+$", "", code.strip())               # 이미 채운 뒤쪽 □ 를 뗌. 가운데 □ 는 잘못된 번호로 남음
+    text: str = re.sub(r"[□.\-–\s]+$", "", code.strip())  # 이미 채운 뒤쪽 □ 를 뗌. 가운데 □ 는 잘못된 번호로 남음
 
     if text and not CODE_FORM.fullmatch(text):
         return None
@@ -69,8 +70,9 @@ def mask_text(text: str, digits: int) -> str:
     def mask(part: str) -> str:
         limit: int = 10 if QUOTED.search(part) else digits
         shorten = lambda found: masked_code("".join(piece or "" for piece in found.groups())[:limit])
-        pieces: list[str] = CITED.split(part)                          # 짝수 번째가 따옴표 밖
-        return "".join(piece if index % 2 else RAW_CODE.sub(shorten, SHOWN_CODE.sub(shorten, piece)) for index, piece in enumerate(pieces))
+        pieces: list[str] = CITED.split(part)               # 짝수 번째가 따옴표 밖
+        return "".join(piece if index % 2 else RAW_CODE.sub(shorten, SHOWN_CODE.sub(shorten, piece)) for index,
+                       piece in enumerate(pieces))
 
     sentences: list[str] = re.split(r"(?<=[.!?。])(?=\s)|(?<=\n)", text)
     return "".join(mask(part) for part in sentences)

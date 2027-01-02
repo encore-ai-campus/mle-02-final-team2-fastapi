@@ -16,10 +16,10 @@ from .question_analysis_service import ask_structured
 from .trade_candidate_tree_service import branch_context, unknown_numbers, with_history
 from .trade_form_reference_service import korean_rate_rows
 
-CASE_CHARS = 500                                                  # 결정 사례 하나에서 넣는 글자 수
-CASE_COUNT = 3                                                    # 넣는 결정 사례 수
-RATE_COUNT = 40                                                   # 고른 번호 하나에서 넣는 세율 수
-ASKED_KEPT = 3                                                    # 다음 질문에 이어 줄 앞 질문·답 수
+CASE_CHARS = 500                                                                           # 결정 사례 하나에서 넣는 글자 수
+CASE_COUNT = 3                                                                             # 넣는 결정 사례 수
+RATE_COUNT = 40                                                                            # 고른 번호 하나에서 넣는 세율 수
+ASKED_KEPT = 3                                                                             # 다음 질문에 이어 줄 앞 질문·답 수
 RATE_NOTES = """[세율을 읽을 때 알아 둘 점]
 - 세율끼리 더하지 않고, 조건에 맞는 세율 하나를 적용해요.
 - 기본세율과 WTO협정세율만 있으면, WTO협정세율은 기본세율보다 낮을 때만 먼저 적용돼요.
@@ -110,7 +110,8 @@ def follow_context(case: ClassificationCase, facts: list[str], documents: list[d
         blocks.append(f"[검토 결과] {row['verdict']}: {row['reason']}")
         blocks.append(f"[관세율] {masked_code(code)}\n" + ("\n".join(rate_lines(code, documents)) or "- 조회한 세율이 없음"))
         blocks.append(f"[수입 요건] {masked_code(code)}\n" + "\n".join(requirement_lines(code, requirements)))
-        cases: list[str] = [f"- {doc.get('title') or ''}: {' '.join((doc.get('text') or '').split())[:CASE_CHARS]}" for doc in documents
+        cases: list[str] = [f"- {doc.get('title') or ''}: {' '.join((doc.get('text') or '').split())[:CASE_CHARS]}"
+                            for doc in documents
                             if doc.get("kind") == "case" and code[:6] in (doc["decision"].get("decided_hs6") or [])]
         blocks.append("[결정 사례]\n" + ("\n".join(cases[:CASE_COUNT]) or f"- {masked_code(code[:6])}로 결정한 사례를 찾지 못함"))
 
@@ -123,10 +124,12 @@ def follow_context(case: ClassificationCase, facts: list[str], documents: list[d
 # 고른 번호의 한국 세율 줄. 10자리까지 골랐으면 그 번호의 줄만. 이번 상담에서 조회하지 않았으면 카드처럼 DB 에서 읽음
 # ==============================================================
 def rate_lines(code: str, documents: list[dict]) -> list[str]:
-    rates: list[dict] = [rate for doc in documents if doc.get("id") == f"TARIFF:KOR:{code[:6]}"
-                         for rate in [*(doc.get("rates") or []), *(doc.get("hidden_rates") or [])] if rate["national_code"].startswith(code)] or korean_rate_rows(code)
-    return list(dict.fromkeys(f"- {masked_code(rate['national_code'])} {rate.get('rate_kind_name') or rate['rate_kind']}({rate['rate_kind']}): {rate['value']}"
-                              for rate in rates))[:RATE_COUNT]
+    rates: list[dict] = ([rate for doc in documents if doc.get("id") == f"TARIFF:KOR:{code[:6]}"
+                          for rate in [*(doc.get("rates") or []), *(doc.get("hidden_rates") or [])]
+                          if rate["national_code"].startswith(code)] or korean_rate_rows(code))
+    return list(dict.fromkeys(
+        f"- {masked_code(rate['national_code'])} {rate.get('rate_kind_name') or rate['rate_kind']}({rate['rate_kind']}): {rate['value']}"
+        for rate in rates))[:RATE_COUNT]
 
 
 # ==============================================================
@@ -137,8 +140,10 @@ def requirement_lines(code: str, requirements: dict | None) -> list[str]:
 
     if not info.get("checked"):
         return ["- 조회하지 못함 (관세청 세관장확인대상물품에서 확인 필요)"]
-    return list(dict.fromkeys(f"- {need.get('law_nm') or ''} 「{need.get('doc_nm') or ''}」 ({need.get('agency_nm') or '기관 확인 필요'})"
-                              for need in info.get("items") or [] if (need.get("hs_cd") or "").startswith(code))) or ["- 세관장 확인 대상이 아님 (DB 기준)"]
+    return (list(dict.fromkeys(
+        f"- {need.get('law_nm') or ''} 「{need.get('doc_nm') or ''}」 ({need.get('agency_nm') or '기관 확인 필요'})"
+        for need in info.get("items") or [] if (need.get("hs_cd") or "").startswith(code)))
+        or ["- 세관장 확인 대상이 아님 (DB 기준)"])
 
 
 # ==============================================================
@@ -172,4 +177,5 @@ def answer_follow_up(client, context: str, questions: list[str]) -> str:
 # 다음 질문에서 "그거", "그럼"이 무엇인지 알 수 있게 물은 것과 답을 상태에 남김
 # ==============================================================
 def remember_answer(case: ClassificationCase, questions: list[str], answer: str) -> ClassificationCase:
-    return case | {"asked": [*(case.get("asked") or []), {"question": " / ".join(questions), "answer": answer}][-ASKED_KEPT:]}
+    return case | {"asked": [*(case.get("asked") or []), {"question": " / ".join(questions),
+                                                          "answer": answer}][-ASKED_KEPT:]}

@@ -4,8 +4,8 @@
 DB 의 세율 값은 그대로 보이고 계산하거나 합치지 않습니다.
 """
 
-import re                                                         # 세율 숫자와 선택 번호 읽기
-from typing import NamedTuple                                     # 화면에 넘기는 값
+import re                      # 세율 숫자와 선택 번호 읽기
+from typing import NamedTuple  # 화면에 넘기는 값
 
 # (부호 앞글자, 적용 조건, 원산지에 따라 신청하는 세율인지) 앞에서부터 맞는 것 하나
 KINDS: list[tuple[str, str, bool]] = [
@@ -28,8 +28,9 @@ FTA_CHOICE = ". 협정세율이 여러 개라 어느 선택에 해당하는지 �
 OTHER_FTA_NOTE = "FTA는 **한미 FTA만** 지원해요. 다른 나라·지역의 FTA는 세율 조회, 추천, 비교, 적용 판단을 하지 않아요. 관세청에서 확인해 주세요."
 PARTNERS = ("EU|유럽|영국|중국|일본|호주|뉴질랜드|캐나다|칠레|페루|콜롬비아|베트남|아세안|ASEAN|인도네시아|인도|싱가포르|터키|튀르키예|이스라엘|캄보디아|필리핀"
             "|EFTA|에프타|중미|독일|프랑스|이탈리아|스페인|태국|말레이시아")
-OTHER_FTA = re.compile(rf"RCEP|CPTPP|CEPA|역내\s*포괄적|(?:다른|기타)\s*(?:나라|국가|지역)?의?\s*FTA|한(?:국)?\s*[-·ㆍ–]\s*(?:중|일|영|{PARTNERS})|한(?:중|일|영)\s*FTA"
-                       rf"|(?:{PARTNERS})[^.?!\n]{{0,30}}(?:FTA|자유무역협정|(?<!WTO)(?<!WTO )협정\s*(?:세율|관세))", re.IGNORECASE)
+OTHER_FTA = re.compile(
+    rf"RCEP|CPTPP|CEPA|역내\s*포괄적|(?:다른|기타)\s*(?:나라|국가|지역)?의?\s*FTA|한(?:국)?\s*[-·ㆍ–]\s*(?:중|일|영|{PARTNERS})|한(?:중|일|영)\s*FTA"
+    rf"|(?:{PARTNERS})[^.?!\n]{{0,30}}(?:FTA|자유무역협정|(?<!WTO)(?<!WTO )협정\s*(?:세율|관세))", re.IGNORECASE)
 FROM_PARTNER = re.compile(rf"(?:{PARTNERS})(?:산|에서)?|만든|생산한", re.IGNORECASE)
 UNKNOWN_CONDITION = "적용 대상과 조건을 관세청에서 확인해야 하는 세율"
 NO_SUM = "세율끼리 서로 더하지 않아요. 수입할 때 조건에 맞는 세율 하나를 적용해요."
@@ -61,21 +62,21 @@ def asks_other_fta(text: str) -> bool:
 # 세율 한 줄: 번호·종류·이름·특수 여부
 # ==============================================================
 class RateLine(NamedTuple):
-    code: str                                                     # 10자리 번호
-    kind: str                                                     # 세율 부호
-    name: str                                                     # 세율 이름
-    value: str                                                    # DB 값 그대로 ('종가 '만 뺌)
-    condition: str                                                # 적용 조건
-    special: bool                                                 # 원산지에 따라 신청하는 세율
+    code: str                # 10자리 번호
+    kind: str                # 세율 부호
+    name: str                # 세율 이름
+    value: str               # DB 값 그대로 ('종가 '만 뺌)
+    condition: str           # 적용 조건
+    special: bool            # 원산지에 따라 신청하는 세율
 
 
 # ==============================================================
 # 예상 적용 세율과 이유, 전체 세율
 # ==============================================================
 class RateGuide(NamedTuple):
-    expected: RateLine | None                                     # 조건을 알 수 없으면 None
-    reason: str                                                   # 그렇게 본 이유, 또는 정하지 못한 이유
-    lines: list[RateLine]                                         # 예상 적용 세율을 포함한 전체
+    expected: RateLine | None  # 조건을 알 수 없으면 None
+    reason: str                # 그렇게 본 이유, 또는 정하지 못한 이유
+    lines: list[RateLine]      # 예상 적용 세율을 포함한 전체
 
     # ==============================================================
     # 예상 세율을 뺀 나머지 세율 목록
@@ -88,7 +89,7 @@ class RateGuide(NamedTuple):
 # "8%" 형태의 글을 숫자로 변환 (아니면 None)
 # ==============================================================
 def percent(value: str) -> float | None:
-    found = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%\s*", value)      # 종량세·조건이 붙은 세율은 None
+    found = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%\s*", value)  # 종량세·조건이 붙은 세율은 None
     return float(found.group(1)) if found else None
 
 
@@ -97,8 +98,11 @@ def percent(value: str) -> float | None:
 # ==============================================================
 def rate_line(rate: dict) -> RateLine:
     kind: str = rate["rate_kind"] or ""
-    condition, special = next(((text, origin) for prefix, text, origin in KINDS if kind.startswith(prefix)), (UNKNOWN_CONDITION, False))
-    return RateLine(rate["national_code"], kind, rate.get("rate_kind_name") or {"A": "기본세율", "C": "WTO협정세율"}.get(kind, kind) or "종류 확인 필요", (rate["value"] or "확인 필요").removeprefix("종가 "),
+    condition, special = next(((text, origin) for prefix, text, origin in KINDS if kind.startswith(prefix)),
+                              (UNKNOWN_CONDITION, False))
+    return RateLine(rate["national_code"], kind, rate.get("rate_kind_name")
+                    or {"A": "기본세율", "C": "WTO협정세율"}.get(kind, kind) or "종류 확인 필요",
+                    (rate["value"] or "확인 필요").removeprefix("종가 "),
                     condition, special)
 
 
@@ -109,7 +113,8 @@ def rate_line(rate: dict) -> RateLine:
 def rate_guide(rates: list[dict]) -> RateGuide:
     lines: list[RateLine] = list(dict.fromkeys(rate_line(rate) for rate in rates))
     several: bool = len({line.kind for line in lines if line.kind.startswith("FUS")}) > 1
-    lines = [line._replace(condition=line.condition + FTA_CHOICE) if several and line.kind.startswith("FUS") else line for line in lines]
+    lines = [line._replace(condition=line.condition + FTA_CHOICE) if several and line.kind.startswith("FUS") else line
+             for line in lines]
     general: list[RateLine] = [line for line in lines if not line.special]
     special_terms: list[RateLine] = [line for line in general if line.kind not in ("A", "C")]
     basic: list[RateLine] = [line for line in general if line.kind == "A"]
@@ -127,7 +132,8 @@ def rate_guide(rates: list[dict]) -> RateGuide:
     if len(basic) != 1 or len(wto) > 1 or any(percent(line.value) is None for line in [*basic, *wto]):
         return RateGuide(None, "기본세율과 WTO협정세율을 퍼센트로 견줄 수 없어요.", lines)
     if wto and percent(wto[0].value) < percent(basic[0].value):
-        return RateGuide(wto[0], f"WTO협정세율이 기본세율({basic[0].value})보다 낮아 먼저 적용돼요. WTO 회원국 등 대상 원산지일 때예요. {GENERAL}", lines)
+        return RateGuide(wto[0], f"WTO협정세율이 기본세율({basic[0].value})보다 낮아 먼저 적용돼요. WTO 회원국 등 대상 원산지일 때예요. {GENERAL}",
+                         lines)
     if wto and percent(wto[0].value) > percent(basic[0].value):
         return RateGuide(basic[0], f"WTO협정세율({wto[0].value})은 기본세율보다 높아 적용하지 않아요. {GENERAL}", lines)
     return RateGuide(basic[0], f"{'WTO협정세율이 기본세율과 같아요.' if wto else '견줄 WTO협정세율 자료가 없어 기본세율로 봤어요.'} {GENERAL}", lines)
